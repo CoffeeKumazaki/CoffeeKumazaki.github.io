@@ -1,8 +1,20 @@
 ---
 import Shell from '../../layouts/Shell.astro';
 import Icon from '../../components/Icon.astro';
-import AlbumGrid from '../../components/AlbumGrid.astro';
-import { profile, pillars, socials, discography, research, aboutStory } from '../../data/profile';
+import AlbumGrid, { type Album } from '../../components/AlbumGrid.astro';
+import Carousel from '../../components/Carousel.astro';
+import CoffeeBanner from '../../components/CoffeeBanner.astro';
+import OnTour from '../../components/OnTour.astro';
+import { profile, pillars, socials, discography, appearsOn, aboutStory, type Release } from '../../data/profile';
+
+const toAlbum = (r: Release): Album => ({
+	title: r.title,
+	meta: `${r.year} · ${r.kind}`,
+	note: r.note,
+	icon: r.icon,
+	href: r.href,
+	highlight: r.latest,
+});
 ---
 
 <Shell
@@ -17,13 +29,13 @@ import { profile, pillars, socials, discography, research, aboutStory } from '..
 	}}
 >
 	<header class="head" data-guide-y>
-		<div class="cover head-cover">
-			<span class="head-mark">{profile.initials}</span>
-		</div>
+		<CoffeeBanner />
 		<div class="head-text">
 			<p class="kind">Profile</p>
 			<h1 class="title">About me</h1>
-			<p class="meta">{profile.name} · {profile.nameJa} · {profile.location}</p>
+			<p class="meta">
+				{profile.name} · {profile.nameJa} · a.k.a. {profile.penName} · {profile.location}
+			</p>
 		</div>
 	</header>
 
@@ -34,29 +46,23 @@ import { profile, pillars, socials, discography, research, aboutStory } from '..
 	</section>
 
 	<section class="block" aria-labelledby="disco" data-guide-y>
-		<h2 id="disco" class="section-title">Discography</h2>
-		<AlbumGrid
-			items={discography.map((d) => ({
-				title: d.title,
-				meta: `${d.year} · ${d.kind}`,
-				note: d.note,
-				icon: d.icon,
-				highlight: d.latest,
-			}))}
-		/>
+		<Carousel id="disco" title="Discography">
+			<AlbumGrid row items={discography.map(toAlbum)} />
+		</Carousel>
+	</section>
+
+	<section class="block" aria-labelledby="tour" data-guide-y>
+		<div class="tour-head">
+			<h2 id="tour" class="section-title">On Tour</h2>
+			<span class="tour-sub">学歴と職歴 · 横にドラッグして走る →</span>
+		</div>
+		<OnTour />
 	</section>
 
 	<section class="block last" aria-labelledby="appears">
-		<h2 id="appears" class="section-title">Appears On</h2>
-		<a class="appears" href={research.scholar} rel="noopener">
-			<span class="cover appears-cover v3"><Icon name="orbit" size={30} /></span>
-			<span>
-				<span class="appears-title">Cosmology & Radio Astronomy</span>
-				<span class="appears-meta">
-					{research.publications} publications · {research.presentations} presentations · Google Scholar
-				</span>
-			</span>
-		</a>
+		<Carousel id="appears" title="Appears On">
+			<AlbumGrid row items={appearsOn.map(toAlbum)} />
+		</Carousel>
 	</section>
 
 	<Fragment slot="side">
@@ -121,30 +127,56 @@ import { profile, pillars, socials, discography, research, aboutStory } from '..
 	};
 	tick();
 	setInterval(tick, 20_000);
+
+	// カバーのコーヒー：クリックで焙煎 ⇄ 抽出、再生バーのボタンでアニメの再生・停止
+	const cover = document.getElementById('coffee-cover');
+	const svg = cover?.querySelector<SVGSVGElement>('[data-coffee]');
+	const toggle = document.getElementById('player-toggle');
+	cover?.addEventListener('click', () => {
+		cover.dataset.scene = cover.dataset.scene === 'brew' ? 'roast' : 'brew';
+	});
+	const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+	let playing = !reduce.matches;
+	reduce.addEventListener('change', () => {
+		playing = !reduce.matches;
+		sync();
+	});
+	const sync = () => {
+		if (playing) svg?.unpauseAnimations();
+		else svg?.pauseAnimations();
+		toggle?.setAttribute('aria-pressed', String(playing));
+		toggle?.setAttribute('aria-label', playing ? 'カバーのアニメを止める' : 'カバーのアニメを動かす');
+	};
+	toggle?.addEventListener('click', () => {
+		playing = !playing;
+		sync();
+	});
+	sync();
 </script>
 
 <style>
+	/* ヘッダー画像（CoffeeBanner）の上に文字を重ねる。トップページの星図と同じ作り */
 	.head {
+		position: relative;
+		isolation: isolate;
 		display: flex;
 		align-items: flex-end;
-		gap: 28px;
-		padding: 56px 28px 24px;
-		background: linear-gradient(180deg, #535353 0%, #2a2a2a 60%, var(--panel) 100%);
+		min-height: 360px;
+		padding: 72px 28px 24px;
 	}
-	.head-cover {
-		flex: none;
-		width: 200px;
-		height: 200px;
-		border-radius: 50%;
-		box-shadow: 0 8px 40px rgb(0 0 0 / 0.5);
-	}
-	.head-mark {
-		font-size: 72px;
-		font-weight: 900;
-		letter-spacing: -0.04em;
+	/* 文字を読みやすくする下向きフェード。クリックはコーヒーまで通す */
+	.head::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		background: linear-gradient(180deg, rgb(18 18 18 / 0) 45%, rgb(18 18 18 / 0.5) 78%, var(--panel) 100%);
+		pointer-events: none;
 	}
 	.head-text {
-		min-width: 0;
+		position: relative;
+		z-index: 2;
+		pointer-events: none;
 	}
 	.kind {
 		margin: 0;
@@ -188,29 +220,19 @@ import { profile, pillars, socials, discography, research, aboutStory } from '..
 		line-height: 1.9;
 	}
 
-	.appears {
+	.tour-head {
 		display: flex;
-		align-items: center;
-		gap: 16px;
-		padding: 12px;
-		border-radius: 6px;
-		transition: background-color 0.12s;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 12px;
 	}
-	.appears:hover {
-		background: var(--panel-2);
+	.tour-head .section-title {
+		margin: 0;
 	}
-	.appears-cover {
-		width: 80px;
-		height: 80px;
-	}
-	.appears-title {
-		display: block;
-		font-weight: 700;
-	}
-	.appears-meta {
-		display: block;
+	.tour-sub {
 		color: var(--muted);
-		font-size: 14px;
+		font-size: 13px;
 	}
 
 	.about {
@@ -303,16 +325,8 @@ import { profile, pillars, socials, discography, research, aboutStory } from '..
 
 	@media (max-width: 1023px) {
 		.head {
-			flex-direction: column;
-			align-items: flex-start;
-			padding: 32px 20px 20px;
-		}
-		.head-cover {
-			width: 140px;
-			height: 140px;
-		}
-		.head-mark {
-			font-size: 48px;
+			min-height: 0;
+			padding: 200px 20px 20px;
 		}
 		.block {
 			padding-inline: 20px;

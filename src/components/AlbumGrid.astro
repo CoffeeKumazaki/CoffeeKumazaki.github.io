@@ -14,13 +14,15 @@ export interface Album {
 
 interface Props {
 	items: Album[];
+	/** 折り返さず横一列に並べる（Carousel の中で使う） */
+	row?: boolean;
 }
 
-const { items } = Astro.props;
+const { items, row = false } = Astro.props;
 const coverVariant = ['', 'v2', 'v3', 'v4'];
 ---
 
-<ul class="albums">
+<ul class:list={['albums', { row }]}>
 	{
 		items.map((d, i) => {
 			const Tag = d.href ? 'a' : 'div';
@@ -87,8 +89,28 @@ const coverVariant = ['', 'v2', 'v3', 'v4'];
 		font-size: 13px;
 		line-height: 1.4;
 	}
+	/* 横一列：はみ出した分は横スクロール。カードの左端でスナップする */
+	.albums.row {
+		display: flex;
+		gap: 12px;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		scroll-behavior: smooth;
+		scrollbar-width: none;
+		/* 影が切れないよう上下に余白を取る */
+		padding-bottom: 16px;
+		margin-bottom: -16px;
+	}
+	.albums.row::-webkit-scrollbar {
+		display: none;
+	}
+	.albums.row > li {
+		flex: none;
+		width: 156px;
+		scroll-snap-align: start;
+	}
 	@media (max-width: 1023px) {
-		.albums {
+		.albums:not(.row) {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			gap: 8px;
 		}

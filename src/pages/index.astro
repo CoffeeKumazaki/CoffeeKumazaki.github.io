@@ -4,6 +4,7 @@ import Shell from '../layouts/Shell.astro';
 import Icon from '../components/Icon.astro';
 import Dial from '../components/Dial.astro';
 import StarField from '../components/StarField.astro';
+import HandText from '../components/HandText.astro';
 import AlbumGrid, { type Album } from '../components/AlbumGrid.astro';
 import { profile, apps, algorithms, prototypes } from '../data/profile';
 import { readingMinutes, formatDate } from '../lib/posts';
@@ -71,7 +72,7 @@ const featured: Album[] = [
 			<Icon name="github" size={22} />
 		</a>
 		<span class="hand-note note-green" aria-hidden="true">
-			緑はここだけ
+			<HandText text="緑はここだけ" />
 			<svg width="200" height="70" style="left:-206px;top:-44px">
 				<path d="M198 54 Q120 -40 12 50 M12 50 L15 39 M12 50 L23 49" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
 			</svg>

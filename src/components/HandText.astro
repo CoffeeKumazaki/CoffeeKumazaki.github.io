@@ -1,0 +1,35 @@
+---
+// 手書きメモの文字。「殴り書きクレヨン」のアウトライン（scripts/hand-notes.py で生成）を SVG で描く。
+// フォント自体は再配布できないので、使う文言だけをパスにしてある。辞書にない文言は普通の文字で出す。
+import notes from '../data/handNotes.json';
+
+interface Props {
+	text: string;
+}
+
+const { text } = Astro.props;
+const note = (notes as Record<string, { d: string; w: number; h: number }>)[text];
+---
+
+{
+	note ? (
+		<svg class="hand-text" viewBox={`0 0 ${note.w} ${note.h}`} role="img" aria-label={text}>
+			<path d={note.d} />
+		</svg>
+	) : (
+		<span>{text}</span>
+	)
+}
+
+<style>
+	/* .hand-note svg（矢印用の絶対配置）を打ち消して、文字として並べる */
+	.hand-text {
+		position: static;
+		display: inline-block;
+		width: auto;
+		height: 1.1em;
+		overflow: visible;
+		vertical-align: -0.15em;
+		fill: currentColor;
+	}
+</style>

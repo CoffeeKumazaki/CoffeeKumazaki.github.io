@@ -1,0 +1,840 @@
+---
+// 「On Tour」＝学歴と職歴の拠点。建物が並ぶ道を、自動運転車が左（過去）から右（いま）へ走る。
+// 横スワイプ・ドラッグ・キーボードで景色が横に流れる（ページの縦スクロールとは連動しない）。
+// 絵はカバーのコーヒーと同じ「面を塗り分けた白い線画」。道が横に流れるので、
+// 正面はそのままの形で奥行きを右上へ伸ばすオブリーク投影で描く（x 右・h 上・d 奥）。
+import { tour, type Landmark } from '../data/profile';
+import { TOUR_W, TOUR_H, GROUND, DX, DY, roadY } from '../lib/tourRoad';
+
+type Pt = [number, number, number];
+const f = (n: number) => +n.toFixed(1);
+const P = ([x, h, d]: Pt) => `${f(x + d * DX)} ${f(GROUND - h - d * DY)}`;
+const poly = (...pts: Pt[]) => `M${pts.map(P).join('L')}Z`;
+const seg = (a: Pt, b: Pt) => `M${P(a)}L${P(b)}`;
+
+// 面のリスト。箱ごとに「側面 → 上面 → 正面」の順で並べ、箱どうしは渡した順（奥から手前）に重ねる。
+// s = 側面（暗）、t = 上面（明）、u = 正面（中）、ink = 正面に描く線
+// 面の色クラス：s/t/u = グレー、rs/rt/ru = 赤門の朱、p = 白壁
+type Face = [string, string];
+type Tone = [string, string, string];
+const GRAY: Tone = ['s', 't', 'u'];
+const RED: Tone = ['rs', 'rt', 'ru'];
+type Layer = { faces: Face[]; ink: string };
+const empty = (): Layer => ({ faces: [], ink: '' });
+const merge = (...ls: Layer[]) => ls.reduce((a, l) => ({ faces: [...a.faces, ...l.faces], ink: a.ink + l.ink }), empty());
+
+// 直方体。正面は奥行き d0、側面は右側（x1）
+function box(x0: number, x1: number, h0: number, h1: number, d0: number, d1: number, [cs, ct, cu]: Tone = GRAY): Layer {
+	return {
+		faces: [
+			[cs, poly([x1, h0, d0], [x1, h0, d1], [x1, h1, d1], [x1, h1, d0])],
+			[ct, poly([x0, h1, d0], [x1, h1, d0], [x1, h1, d1], [x0, h1, d1])],
+			[cu, poly([x0, h0, d0], [x1, h0, d0], [x1, h1, d0], [x0, h1, d0])],
+		],
+		ink: '',
+	};
+}
+// 寄棟屋根（棟は x 方向）。inset = 両端の棟の引っ込み
+function hip(x0: number, x1: number, h0: number, h1: number, d0: number, d1: number, inset: number, [cs, ct, cu]: Tone = GRAY): Layer {
+	const dm = (d0 + d1) / 2;
+	return {
+		faces: [
+			[ct, poly([x0, h0, d1], [x1, h0, d1], [x1 - inset, h1, dm], [x0 + inset, h1, dm])],
+			[cs, poly([x1, h0, d0], [x1, h0, d1], [x1 - inset, h1, dm])],
+			[cu, poly([x0, h0, d0], [x1, h0, d0], [x1 - inset, h1, dm], [x0 + inset, h1, dm])],
+		],
+		ink: '',
+	};
+}
+// 角錐（尖塔）
+function spire(cx: number, w: number, h0: number, h1: number, d0: number, d1: number, [cs, , cu]: Tone = GRAY): Layer {
+	const dm = (d0 + d1) / 2;
+	const top: Pt = [cx, h1, dm];
+	return {
+		faces: [
+			[cs, poly([cx + w, h0, d0], [cx + w, h0, d1], top)],
+			[cu, poly([cx - w, h0, d0], [cx + w, h0, d0], top)],
+		],
+		ink: '',
+	};
+}
+// 正面（奥行き d）に描く四角の窓
+const win = (x0: number, x1: number, h0: number, h1: number, d = 0) => poly([x0, h0, d], [x1, h0, d], [x1, h1, d], [x0, h1, d]);
+// 正面に描くアーチ
+const archW = (cx: number, w: number, h0: number, h1: number, d = 0) => {
+	const r = w / 2;
+	const [a, b] = [P([cx - r, h1 - r, d]), P([cx + r, h1 - r, d])];
+	return `M${P([cx - r, h0, d])}L${a}A${r} ${r} 0 0 1 ${b}L${P([cx + r, h0, d])}`;
+};
+
+const X: Record<Landmark, number> = {
+	toyoda: 380,
+	groningen: 780,
+	wsrt: 1160,
+	lofar: 1410,
+	game: 1640,
+	adrd: 1980,
+	akamon: 2340,
+	now: 2700,
+};
+
+// 名古屋大学 豊田講堂：横長で低い両翼（柱が並ぶ 2 層）、少し高い中央棟（上に大きな格子窓、下は柱の並ぶ入口）、
+// 右奥に細い塔
+function toyoda(cx: number): Layer {
+	const wingCols = [-1, 1]
+		.flatMap((side) => Array.from({ length: 9 }, (_, i) => cx + side * (64 + i * 11)))
+		.map((x) => seg([x, 0, 6], [x, 36, 6]))
+		.join('');
+	const entry = [-40, -20, 0, 20, 40].map((d) => seg([cx + d, 0, 0], [cx + d, 28, 0])).join('');
+	const grid =
+		win(cx - 26, cx + 26, 34, 54) +
+		[-13, 0, 13].map((d) => seg([cx + d, 34, 0], [cx + d, 54, 0])).join('') +
+		seg([cx - 26, 44, 0], [cx + 26, 44, 0]);
+	const l = merge(
+		box(cx + 112, cx + 124, 0, 84, 60, 72),
+		box(cx + 109, cx + 127, 84, 104, 57, 75),
+		box(cx - 160, cx + 160, 0, 36, 6, 36),
+		box(cx - 162, cx + 162, 36, 39, 4, 38),
+		box(cx - 56, cx + 56, 0, 62, 0, 42),
+		box(cx - 60, cx + 60, 62, 66, -2, 44),
+	);
+	l.ink =
+		wingCols +
+		seg([cx - 160, 18, 6], [cx - 56, 18, 6]) +
+		seg([cx + 56, 18, 6], [cx + 160, 18, 6]) +
+		entry +
+		seg([cx - 56, 28, 0], [cx + 56, 28, 0]) +
+		grid;
+	return l;
+}
+// 豊田講堂の塔の時計（名大の青色 LED にちなんで青く光らせる）
+const toyodaClock = (cx: number) => P([cx + 118, 94, 57]).split(' ').map(Number) as [number, number];
+
+// フローニンゲン大学 本館（Academiegebouw）：赤レンガのネオ・ルネサンス。中央に装飾的な段々の破風と時計、
+// 下に 3 連アーチの入口。両端の角棟にも破風と緑青の小塔。スレートの屋根に屋根窓。奥の左手に緑青のキューポラの塔
+const BRICK: Tone = ['bs', 'bt', 'bu'];
+const SLATE: Tone = ['ss', 'st', 'su'];
+const COPPER: Tone = ['cs', 'ct', 'cu'];
+// 正面（奥行き d）に立てる段々の破風。pts は [x, h] の輪郭（左下から時計回り）
+const gable = (pts: [number, number][], d: number): Layer => ({
+	faces: [['bu', poly(...pts.map(([x, h]) => [x, h, d] as Pt))]],
+	ink: '',
+});
+function groningen(cx: number): { back: Layer; front: Layer } {
+	const t = cx - 150;
+	const back = merge(
+		box(t - 11, t + 11, 0, 92, 44, 64, BRICK),
+		box(t - 8, t + 8, 92, 104, 47, 61, BRICK),
+		spire(t, 8, 104, 116, 47, 61, COPPER),
+		box(t - 3, t + 3, 116, 122, 52, 56, COPPER),
+		spire(t, 3, 122, 134, 52, 56, COPPER),
+	);
+	const stepped = (x0: number, x1: number, h0: number, h1: number): [number, number][] => {
+		const w = x1 - x0;
+		const q = (k: number) => x0 + w * k;
+		return [
+			[x0, h0],
+			[x0, h0 + (h1 - h0) * 0.35],
+			[q(0.18), h0 + (h1 - h0) * 0.35],
+			[q(0.18), h0 + (h1 - h0) * 0.65],
+			[q(0.34), h0 + (h1 - h0) * 0.65],
+			[q(0.34), h0 + (h1 - h0) * 0.88],
+			[q(0.5), h1],
+			[q(0.66), h0 + (h1 - h0) * 0.88],
+			[q(0.66), h0 + (h1 - h0) * 0.65],
+			[q(0.82), h0 + (h1 - h0) * 0.65],
+			[q(0.82), h0 + (h1 - h0) * 0.35],
+			[x1, h0 + (h1 - h0) * 0.35],
+			[x1, h0],
+		];
+	};
+	const turret = (x: number) => merge(box(x - 3.5, x + 3.5, 70, 80, -2, 5, COPPER), spire(x, 3.5, 80, 90, -2, 5, COPPER));
+	const dormers = [-66, -44, 44, 66].map((d) => box(cx + d - 4, cx + d + 4, 60, 69, 8, 12, SLATE));
+	const winRow = (h0: number, h1: number, d: number, xs: number[]) => xs.map((x) => archW(cx + x, 6, h0, h1, d)).join('');
+	const main = merge(box(cx - 100, cx + 100, 0, 58, 0, 30, BRICK), hip(cx - 100, cx + 100, 58, 76, 2, 28, 12, SLATE), ...dormers);
+	const wings = [-1, 1].map((side) => {
+		const x0 = side < 0 ? cx - 112 : cx + 80;
+		const l = merge(box(x0, x0 + 32, 0, 66, -4, 30, BRICK), gable(stepped(x0, x0 + 32, 66, 84), -4), turret(side < 0 ? x0 + 2 : x0 + 30));
+		l.ink = [10, 30, 50].map((h) => [8, 16, 24].map((dx) => win(x0 + dx - 2.5, x0 + dx + 2.5, h, h + 11, -4)).join('')).join('');
+		return l;
+	});
+	const center = merge(box(cx - 30, cx + 30, 0, 70, -6, 28, BRICK), gable(stepped(cx - 30, cx + 30, 70, 104), -6), spire(cx, 2.5, 104, 114, -7, -5, COPPER));
+	const [ckx, cky] = P([cx, 88, -6]).split(' ').map(Number);
+	center.ink =
+		[-18, 0, 18].map((d) => archW(cx + d, 12, 0, 24, -6)).join('') +
+		seg([cx - 30, 28, -6], [cx + 30, 28, -6]) +
+		winRow(34, 50, -6, [-18, 0, 18]) +
+		winRow(56, 68, -6, [-12, 12]) +
+		`M${f(ckx + 4)} ${f(cky)}A4 4 0 1 1 ${f(ckx - 4)} ${f(cky)}A4 4 0 1 1 ${f(ckx + 4)} ${f(cky)}`;
+	main.ink =
+		winRow(8, 22, 0, [-74, -62, -50, -38, 38, 50, 62, 74]) +
+		winRow(28, 42, 0, [-74, -62, -50, -38, 38, 50, 62, 74]) +
+		seg([cx - 80, 24, 0], [cx - 30, 24, 0]) +
+		seg([cx + 30, 24, 0], [cx + 80, 24, 0]);
+	return { back, front: merge(main, wings[0], wings[1], center) };
+}
+
+// ウェスターボルク合成電波望遠鏡：東西一列のパラボラ。台座は箱、皿は左上を向く
+function wsrt(cx: number): { base: Layer; dishes: string } {
+	const n = 8;
+	const gap = 40;
+	let base = empty();
+	let dishes = '';
+	for (let i = 0; i < n; i++) {
+		const x = cx - ((n - 1) * gap) / 2 + i * gap;
+		base = merge(base, box(x - 6, x + 6, 0, 22, 8, 16));
+		const [dx, dy] = P([x - 2, 36, 12]).split(' ').map(Number);
+		dishes +=
+			`<path class="leg" d="M${f(x + 12 * DX)} ${f(GROUND - 22 - 12 * DY)}L${f(dx)} ${f(dy)}"/>` +
+			`<ellipse class="dish" cx="${f(dx)}" cy="${f(dy)}" rx="15" ry="5.5" transform="rotate(-32 ${f(dx)} ${f(dy)})"/>` +
+			`<path class="leg" d="M${f(dx - 11)} ${f(dy + 7)}L${f(dx - 14)} ${f(dy - 14)}L${f(dx + 11)} ${f(dy - 8)}"/>`;
+	}
+	// 台座が乗るレール
+	base = merge(box(cx - (n * gap) / 2 - 10, cx + (n * gap) / 2 + 10, 0, 2, 4, 20), base);
+	return { base, dishes };
+}
+
+// LOFAR：水に囲まれた円い島（Superterp）に、平たいタイル（HBA）と逆 V 字のダイポール（LBA）が並ぶ
+function lofar(cx: number): { island: string; tiles: Layer } {
+	const ell = (h: number, rx: number, ry: number, cls: string) => {
+		const [x, y] = P([cx, h, 22]).split(' ').map(Number);
+		return `<ellipse class="${cls}" cx="${f(x)}" cy="${f(y)}" rx="${rx}" ry="${ry}"/>`;
+	};
+	const island = ell(0, 90, 17, 'water') + ell(0, 72, 13, 'u') + ell(3, 72, 13, 't');
+	let tiles = empty();
+	for (const d of [30, 14]) for (const dx of [-50, -30, -10]) tiles = merge(tiles, box(cx + dx, cx + dx + 14, 3, 5, d, d + 9));
+	const dipoles = [16, 28, 40, 52]
+		.flatMap((dx) => [10, 26].map((d) => [cx + dx, d] as const))
+		.map(([x, d]) => seg([x, 3, d], [x, 12, d]) + seg([x - 5, 3, d], [x, 12, d]) + seg([x + 5, 3, d], [x, 12, d]))
+		.join('');
+	tiles.ink = dipoles;
+	return { island, tiles };
+}
+
+// ゲーム開発：窓が並ぶオフィスと、屋上のゲームパッド看板
+function game(cx: number): Layer {
+	const wins = Array.from({ length: 4 }, (_, r) => [-30, -12, 6, 24].map((d) => win(cx + d, cx + d + 8, 10 + r * 16, 18 + r * 16)).join('')).join('');
+	const sideWins = Array.from({ length: 4 }, (_, r) => [8, 22].map((d) => poly([cx + 42, 10 + r * 16, d], [cx + 42, 10 + r * 16, d + 7], [cx + 42, 18 + r * 16, d + 7], [cx + 42, 18 + r * 16, d])).join('')).join('');
+	const l = merge(box(cx - 42, cx + 42, 0, 76, 0, 34), box(cx - 20, cx - 16, 76, 88, 14, 18), box(cx + 16, cx + 20, 76, 88, 14, 18), box(cx - 34, cx + 34, 88, 108, 12, 20));
+	const [px, py] = [cx - 34 + 12 * DX, GROUND - 98 - 12 * DY];
+	l.ink =
+		wins +
+		sideWins +
+		`M${f(px + 8)} ${f(py)}h12M${f(px + 14)} ${f(py - 6)}v12` +
+		`M${f(px + 48)} ${f(py - 3)}m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0` +
+		`M${f(px + 56)} ${f(py + 3)}m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0`;
+	return l;
+}
+
+// 自動運転 R&D：研究棟、信号、コーンが並ぶテストコース
+function adrd(cx: number): { layer: Layer; lights: [number, number][] } {
+	const tl = cx - 84;
+	const cones = [30, 56, 82].map((d) => spire(cx + d, 5, 0, 15, -2, 8));
+	const layer = merge(
+		box(cx - 60, cx + 10, 0, 56, 0, 40),
+		box(cx - 44, cx - 14, 56, 66, 10, 30),
+		box(tl - 1.5, tl + 1.5, 0, 44, 10, 13),
+		box(tl - 7, tl + 7, 44, 80, 8, 14),
+		...cones,
+	);
+	layer.ink = win(cx - 50, cx, 12, 42) + seg([cx - 25, 12, 0], [cx - 25, 42, 0]) + seg([cx + 22, 0, -4], [cx + 96, 0, -4]);
+	const lights = [72, 62, 52].map((h) => {
+		const [x, y] = P([tl, h, 8]).split(' ').map(Number);
+		return [x, y] as [number, number];
+	});
+	return { layer, lights };
+}
+
+// 東京大学 赤門：瓦の大屋根、組物の帯と貫、柱 4 本と左右の扉、中央の通り抜け。
+// 左右に朱塗りの格子窓の番所、門とのあいだは下が朱・上が白壁の塀（瓦の笠木つき）
+function akamon(cx: number): Layer {
+	const WHITE: Tone = ['rs', 'p', 'p'];
+	const wall = (x0: number, x1: number) =>
+		merge(box(x0, x1, 0, 11, 10, 16, RED), box(x0, x1, 11, 21, 10, 16, WHITE), box(x0 - 2, x1 + 2, 21, 25, 8, 18));
+	const lodge = (lx: number) => {
+		const l = merge(box(lx - 24, lx + 24, 0, 30, 4, 26, RED), hip(lx - 29, lx + 29, 30, 44, 0, 30, 6));
+		l.ink = Array.from({ length: 7 }, (_, i) => seg([lx - 18 + i * 6, 8, 4], [lx - 18 + i * 6, 22, 4])).join('') + win(lx - 19, lx + 19, 8, 22, 4);
+		return l;
+	};
+	const pillars = [-46, -20, 16, 42].map((x) => box(cx + x, cx + x + 5, 0, 44, 6, 11, RED));
+	const doors = merge(box(cx - 41, cx - 20, 0, 34, 8, 9, RED), box(cx + 21, cx + 42, 0, 34, 8, 9, RED));
+	doors.ink = [-41, 21]
+		.map((x0) =>
+			[0, 1, 2].map((r) => [0, 1, 2].map((c) => seg([cx + x0 + 5 + c * 6, 6 + r * 10, 8], [cx + x0 + 5.1 + c * 6, 6 + r * 10, 8])).join('')).join(''),
+		)
+		.join('');
+	const beam = box(cx - 52, cx + 52, 34, 46, 4, 14, RED);
+	beam.ink = [-40, -14, 14, 40].map((x) => win(cx + x - 5, cx + x + 5, 37, 43, 4)).join('');
+	const brackets = box(cx - 56, cx + 56, 46, 52, 2, 16, RED);
+	brackets.ink = Array.from({ length: 7 }, (_, i) => seg([cx - 45 + i * 15, 46, 2], [cx - 45 + i * 15, 52, 2])).join('');
+	const l = merge(
+		lodge(cx - 104),
+		lodge(cx + 104),
+		wall(cx - 78, cx - 50),
+		wall(cx + 50, cx + 78),
+		box(cx - 18, cx + 16, 0, 34, 20, 21, ['s', 's', 's']),
+		...pillars,
+		doors,
+		beam,
+		brackets,
+		hip(cx - 70, cx + 70, 52, 70, -8, 24, 22),
+		box(cx - 48, cx + 48, 70, 73, 6, 10),
+		box(cx - 50, cx - 44, 70, 78, 5, 11),
+		box(cx + 44, cx + 50, 70, 78, 5, 11),
+	);
+	return l;
+}
+
+// いま：大きな窓と焙煎の煙突がある小さなスタジオ
+function now(cx: number): { layer: Layer; chimney: [number, number] } {
+	const layer = merge(box(cx - 46, cx + 34, 0, 50, 0, 36), box(cx + 12, cx + 22, 50, 70, 12, 22));
+	layer.ink = win(cx - 36, cx - 4, 10, 38) + seg([cx - 20, 10, 0], [cx - 20, 38, 0]) + win(cx + 6, cx + 22, 0, 30);
+	const [x, y] = P([cx + 17, 72, 17]).split(' ').map(Number);
+	return { layer, chimney: [x, y] };
+}
+
+// 家族（夫婦と娘ふたり）。顔は描かず、背丈と服の形だけで表す。y は足元
+type Kind = 'man' | 'woman' | 'girl';
+function person(x: number, y: number, h: number, kind: Kind, wave = false) {
+	const r = h * 0.14;
+	const hy = y - h + r;
+	const sh = hy + r + 1.5;
+	const w = h * 0.17;
+	const hem = kind === 'man' ? y - h * 0.42 : y - h * (kind === 'girl' ? 0.24 : 0.26);
+	const body =
+		kind === 'man'
+			? `M${f(x - w)} ${f(sh)}H${f(x + w)}L${f(x + w * 0.8)} ${f(hem)}H${f(x - w * 0.8)}Z`
+			: `M${f(x - w * 0.8)} ${f(sh)}H${f(x + w * 0.8)}L${f(x + w * 1.35)} ${f(hem)}H${f(x - w * 1.35)}Z`;
+	const legs = `M${f(x - w * 0.4)} ${f(hem)}V${f(y)}M${f(x + w * 0.4)} ${f(hem)}V${f(y)}`;
+	const armL = `M${f(x - w)} ${f(sh + 1)}L${f(x - w * 1.5)} ${f(sh + h * 0.3)}`;
+	const armR = wave
+		? `M${f(x + w)} ${f(sh + 1)}L${f(x + w * 1.8)} ${f(sh - h * 0.2)}`
+		: `M${f(x + w)} ${f(sh + 1)}L${f(x + w * 1.5)} ${f(sh + h * 0.3)}`;
+	const hair =
+		kind === 'woman'
+			? `<ellipse class="t" cx="${f(x)}" cy="${f(hy + r * 0.5)}" rx="${f(r * 1.15)}" ry="${f(r * 1.5)}"/>`
+			: kind === 'girl'
+				? `<circle class="t" cx="${f(x - r * 1.2)}" cy="${f(hy)}" r="${f(r * 0.55)}"/><circle class="t" cx="${f(x + r * 1.2)}" cy="${f(hy)}" r="${f(r * 0.55)}"/>`
+				: '';
+	return (
+		`<path d="${armL}${armR}${legs}"/>` +
+		hair +
+		`<path class="u" d="${body}"/>` +
+		`<circle class="t" cx="${f(x)}" cy="${f(hy)}" r="${f(r)}"/>`
+	);
+}
+const familyY = GROUND + 2 * DY;
+
+// 戦国シミュレーションゲームにちなんだ、斬り合う鎧武者ふたり。右向きで描き、相手は左右反転する。
+// 刀は肩を中心に振りかぶって振り下ろし、ふたりの刃が中央で打ち合う瞬間に火花が出る
+function samurai(x: number, y: number, facing: 1 | -1) {
+	const swing = `<animateTransform attributeName="transform" type="rotate" values="-40 3 -24;30 3 -24;30 3 -24;-40 3 -24" keyTimes="0;0.45;0.55;1" dur="1.6s" repeatCount="indefinite"/>`;
+	return (
+		`<g transform="translate(${f(x)} ${f(y)}) scale(${facing * 1.3} 1.3)">` +
+		// 背中の指物（旗）
+		`<path d="M-4 -23V-46"/><path class="t" d="M-4 -46H-11V-35H-4Z"/>` +
+		// 足（踏み込んだ構え）と草摺
+		`<path d="M-8 0L-3 -12M8 0L3 -12"/>` +
+		`<path class="u" d="M-7 -11H7L5 -17H-5Z"/><path d="M-6.4 -13H6.4M-5.7 -15H5.7"/>` +
+		// 胴と袖
+		`<path class="u" d="M-5 -17H5L6 -26H-6Z"/><path d="M-5.3 -21H5.3"/>` +
+		`<path class="t" d="M-9 -26H-5L-6 -20H-9.5Z"/>` +
+		// 頭・兜・三日月の前立て
+		`<circle class="t" cx="0" cy="-29.5" r="3"/>` +
+		`<path class="s" d="M-5 -29.5Q0 -37 5 -29.5Z"/><path d="M-6 -29.5H6"/>` +
+		`<path class="crest" d="M-4 -38Q0 -33 4 -38"/>` +
+		// 腕と刀（振る）
+		`<g>${swing}<path d="M3 -24L8 -27"/><path class="blade" d="M7 -26L9 -28L27 -41"/></g>` +
+		`</g>`
+	);
+}
+const duelY = GROUND + 2 * DY;
+const duelL = X.game - 116;
+const duelR = X.game - 62;
+const sparkAt = [(duelL + duelR) / 2, duelY - 33] as const;
+const duel =
+	samurai(duelL, duelY, 1) +
+	samurai(duelR, duelY, -1) +
+	`<path class="spark" d="M${f(sparkAt[0])} ${f(sparkAt[1] - 6)}V${f(sparkAt[1] + 6)}M${f(sparkAt[0] - 6)} ${f(sparkAt[1])}H${f(sparkAt[0] + 6)}M${f(sparkAt[0] - 4)} ${f(sparkAt[1] - 4)}L${f(sparkAt[0] + 4)} ${f(sparkAt[1] + 4)}M${f(sparkAt[0] + 4)} ${f(sparkAt[1] - 4)}L${f(sparkAt[0] - 4)} ${f(sparkAt[1] + 4)}" opacity="0">` +
+	`<animate attributeName="opacity" values="0;0;1;0;0" keyTimes="0;0.43;0.47;0.56;1" dur="1.6s" repeatCount="indefinite"/></path>`;
+const family =
+	person(X.now + 50, familyY, 34, 'man') +
+	person(X.now + 63, familyY, 31, 'woman') +
+	person(X.now + 76, familyY, 21, 'girl') +
+	person(X.now + 87, familyY, 16, 'girl', true);
+
+const T = toyoda(X.toyoda);
+const clock = toyodaClock(X.toyoda);
+const G = groningen(X.groningen);
+const Wd = wsrt(X.wsrt);
+const L = lofar(X.lofar);
+const Gm = game(X.game);
+const A = adrd(X.adrd);
+const R = akamon(X.akamon);
+const N = now(X.now);
+const scene: Layer[] = [G.back, T, G.front, Wd.base, L.tiles, Gm, A.layer, R, N.layer];
+
+// 道：手前（奥行き -46〜-6）の平らな帯。中央に破線
+const roadFar = GROUND + 6 * DY;
+const roadNear = GROUND + 46 * DY;
+const laneY = GROUND + 26 * DY;
+// もや：[x, y, rx, ry, 色, 明滅の周期]。偏波マップのような紫・マゼンタ・シアン
+const haze: [number, number, number, number, string, number][] = [
+	[X.wsrt - 90, 70, 110, 34, '#7b5cff', 9],
+	[X.wsrt + 40, 52, 90, 28, '#ff5fa2', 11],
+	[X.wsrt + 150, 84, 120, 30, '#45b7ff', 10],
+	[X.lofar + 20, 60, 100, 32, '#7b5cff', 12],
+	[X.lofar - 60, 96, 70, 20, '#ff5fa2', 8],
+];
+
+// 遠景：なだらかな丘と星（ゆっくり流れる）
+const hills = `M0 ${GROUND}` + Array.from({ length: 29 }, (_, i) => `Q${i * 100 + 50} ${GROUND - 18 - (i % 3) * 8} ${(i + 1) * 100} ${GROUND}`).join('');
+const stars = Array.from({ length: 48 }, (_, i) => [((i * 137) % TOUR_W) + 20, 12 + ((i * 53) % 80)] as const);
+
+// 車（右向き）。原点は手前の後輪と前輪のあいだの接地点。側面はそのまま、奥行き CD を右上へ伸ばす
+const CD = 18;
+const cx = (x: number) => f(x + CD * DX);
+const cy = (y: number) => f(y - CD * DY);
+const carBack =
+	`M-11 -32H4L${cx(4)} ${cy(-32)}H${cx(-11)}Z` + // 屋根
+	`M4 -32Q7 -32 9 -30L18 -21L${cx(18)} ${cy(-21)}L${cx(9)} ${cy(-30)}Q${cx(7)} ${cy(-32)} ${cx(4)} ${cy(-32)}Z` + // フロントガラス
+	`M18 -21L33 -19Q38 -18 38 -13L${cx(38)} ${cy(-13)}Q${cx(38)} ${cy(-18)} ${cx(33)} ${cy(-19)}L${cx(18)} ${cy(-21)}Z` + // ボンネット
+	`M38 -13V-8L${cx(38)} ${cy(-8)}V${cy(-13)}Z`; // 鼻先
+const carY = f(roadY(0));
+---
+
+<div class="tour" data-tour>
+	<div class="tour-view" data-tour-view tabindex="0" role="region" aria-label="On Tour：学歴と職歴の道のり（左右キーで移動）">
+		<div class="tour-track" style={`width:${TOUR_W}px;height:${TOUR_H}px`}>
+			<svg class="tour-svg" viewBox={`0 0 ${TOUR_W} ${TOUR_H}`} width={TOUR_W} height={TOUR_H} aria-hidden="true">
+				<defs>
+					<filter id="tour-haze" x="-50%" y="-50%" width="200%" height="200%">
+						<feGaussianBlur stdDeviation="18" />
+					</filter>
+				</defs>
+				<!-- 電波の「前景」：銀河の電離ガスがぼんやり光るもや（WSRT と LOFAR の上空） -->
+				<g class="haze" filter="url(#tour-haze)">
+					{
+						haze.map(([x, y, rx, ry, c, dur]) => (
+							<ellipse cx={x} cy={y} rx={rx} ry={ry} fill={c}>
+								<animate attributeName="opacity" values=".35;.8;.35" dur={`${dur}s`} repeatCount="indefinite" />
+							</ellipse>
+						))
+					}
+				</g>
+				<g class="far" data-tour-far>
+					{stars.map(([x, y]) => <circle class="star" cx={x} cy={y} r="1" />)}
+					<path class="hill" d={hills} />
+				</g>
+				<g class="ink">
+					<path class="ground" d={`M0 ${GROUND}H${TOUR_W}`} />
+					{
+						scene.map((l) => (
+							<g>
+								{l === L.tiles && <g set:html={L.island} />}
+								{l.faces.map(([c, d]) => <path class={c} d={d} />)}
+								<path d={l.ink} />
+								{l === Wd.base && <g set:html={Wd.dishes} />}
+								{l === T && (
+									<g class="clock" transform={`translate(${clock[0]} ${clock[1]})`}>
+										<circle r="6" />
+										<path d="M0 0V-4M0 0L3 1.5" />
+									</g>
+								)}
+								{l === A.layer &&
+									A.lights.map(([x, y], i) => (
+										<g class="signal">
+											<circle class="light" cx={x} cy={y} r="2.6" />
+											<circle class:list={['lamp', ['red', 'amber', 'go'][i]]} cx={x} cy={y} r="2.6" opacity="0">
+												<animate
+													attributeName="opacity"
+													values={['0;0;1;1', '0;1;1;0;0', '1;1;0;0'][i]}
+													keyTimes={['0;0.55;0.55;1', '0;0.4;0.4;0.55;1', '0;0.4;0.4;1'][i]}
+													calcMode="discrete"
+													dur="6s"
+													repeatCount="indefinite"
+												/>
+											</circle>
+										</g>
+									))}
+							</g>
+						))
+					}
+					<g class="steam">
+						{
+							[0, 1.3, 2.6].map((d) => (
+								<circle cx={N.chimney[0]} cy={N.chimney[1]} r="2">
+									<animate attributeName="cy" values={`${N.chimney[1] - 2};${N.chimney[1] - 30}`} dur="3.9s" begin={`${d}s`} repeatCount="indefinite" />
+									<animate attributeName="r" values="2;6" dur="3.9s" begin={`${d}s`} repeatCount="indefinite" />
+									<animate attributeName="opacity" values="0;.8;0" dur="3.9s" begin={`${d}s`} repeatCount="indefinite" />
+								</circle>
+							))
+						}
+					</g>
+
+					<g class="family" set:html={family} />
+					<g class="family duel" set:html={duel} />
+
+					<!-- 道：手前の平らな帯 -->
+					<path class="road" d={`M0 ${f(roadFar)}H${TOUR_W}V${f(roadNear)}H0Z`} />
+					<path class="lane" d={`M0 ${f(laneY)}H${TOUR_W}`} />
+
+					<!-- 自動運転車（右向き） -->
+					<g class="car" data-tour-car transform={`translate(300 ${carY})`}>
+						<path class="beam" d="M38 -14L96 -24V-2Z" />
+						<path class="speed" d="M-44 -25H-60M-42 -17H-66M-46 -11H-56" />
+						<path class="t" d={carBack} />
+						<g transform={`translate(${f((CD * DX) / 2)} ${f((-CD * DY) / 2)})`}>
+							<g class="scan">
+								{
+									[0, 0.8].map((d) => (
+										<circle cx="-3" cy="-35" r="4">
+											<animate attributeName="r" values="4;26" dur="1.6s" begin={`${d}s`} repeatCount="indefinite" />
+											<animate attributeName="opacity" values=".7;0" dur="1.6s" begin={`${d}s`} repeatCount="indefinite" />
+										</circle>
+									))
+								}
+							</g>
+							<rect class="t" x="-7" y="-37" width="8" height="5" rx="2" />
+						</g>
+						<path
+							class="u"
+							d="M-36 -8V-17Q-36 -20 -32 -20H-24L-15 -31Q-13 -32 -11 -32H4Q7 -32 9 -30L18 -21L33 -19Q38 -18 38 -13V-8Z"
+						/>
+						<path d="M-21 -21L-14 -29H-6V-21ZM-3 -21V-29H4Q6 -29 7 -28L13 -21Z" />
+						<path d="M34 -15H38" />
+						<path class="tail" d="M-36 -16V-13" />
+						{
+							[-22, 24].map((wx) => (
+								<g transform={`translate(${wx} -8)`}>
+									<g class="wheel" data-tour-wheel>
+										<circle class="tire" r="8" />
+										<path d="M0 -5V5M-4.3 -2.5L4.3 2.5M-4.3 2.5L4.3 -2.5" />
+									</g>
+								</g>
+							))
+						}
+					</g>
+				</g>
+			</svg>
+
+			<!-- 各地点の看板。テキストとして読めるよう HTML で重ねる -->
+			<ol class="stops">
+				{
+					tour.map((s) => (
+						<li style={`left:${X[s.landmark] + 12}px`}>
+							<span class="stop-place">{s.place}</span>
+							<span class="stop-note">{s.note}</span>
+						</li>
+					))
+				}
+			</ol>
+		</div>
+	</div>
+</div>
+
+<script>
+	import { roadY } from '../lib/tourRoad';
+
+	document.querySelectorAll<HTMLElement>('[data-tour]').forEach((root) => {
+		const view = root.querySelector<HTMLElement>('[data-tour-view]');
+		const car = root.querySelector<SVGGElement>('[data-tour-car]');
+		const far = root.querySelector<SVGGElement>('[data-tour-far]');
+		const wheels = root.querySelectorAll<SVGGElement>('[data-tour-wheel]');
+		const svg = root.querySelector<SVGSVGElement>('svg');
+		if (!view || !car || !far || !svg) return;
+		const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+		const maxLeft = () => Math.max(0, view.scrollWidth - view.clientWidth);
+
+		// 景色が流れつつ、車も表示幅の 25% → 75% へ少しずつ進む（最後に「いま」へ着く）。
+		// 「動きを減らす」設定では車輪の回転と遠景のずれは止める
+		const place = () => {
+			const x = view.scrollLeft + view.clientWidth * (0.25 + 0.5 * (view.scrollLeft / Math.max(1, maxLeft())));
+			car.setAttribute('transform', `translate(${x.toFixed(1)} ${roadY(x).toFixed(1)})`);
+			if (reduce.matches) return;
+			const turn = ((x / 8) * 180) / Math.PI;
+			wheels.forEach((w) => w.setAttribute('transform', `rotate(${turn.toFixed(1)})`));
+			far.setAttribute('transform', `translate(${(view.scrollLeft * 0.6).toFixed(1)} 0)`);
+		};
+
+		// キーボード：← → で 1 画面の 6 割ずつ、Home / End で端へ
+		view.addEventListener('keydown', (e) => {
+			const step = view.clientWidth * 0.6;
+			const moves: Record<string, number> = {
+				ArrowRight: step,
+				ArrowLeft: -step,
+				Home: -view.scrollLeft,
+				End: maxLeft() - view.scrollLeft,
+			};
+			if (!(e.key in moves)) return;
+			e.preventDefault();
+			view.scrollBy({ left: moves[e.key], behavior: reduce.matches ? 'auto' : 'smooth' });
+		});
+
+		// マウスでもドラッグして動かせる
+		let drag: { x: number; left: number } | null = null;
+		view.addEventListener('pointerdown', (e) => {
+			if (e.pointerType !== 'mouse') return;
+			drag = { x: e.clientX, left: view.scrollLeft };
+			view.setPointerCapture(e.pointerId);
+			view.classList.add('dragging');
+		});
+		view.addEventListener('pointermove', (e) => {
+			if (drag) view.scrollLeft = drag.left - (e.clientX - drag.x);
+		});
+		const endDrag = () => {
+			drag = null;
+			view.classList.remove('dragging');
+		};
+		view.addEventListener('pointerup', endDrag);
+		view.addEventListener('pointercancel', endDrag);
+
+		view.addEventListener('scroll', place, { passive: true });
+		addEventListener('resize', place);
+
+		// 煙・LiDAR・信号のアニメは「動きを減らす」設定では止める
+		const syncMotion = () => {
+			if (reduce.matches) svg.pauseAnimations();
+			else svg.unpauseAnimations();
+			place();
+		};
+		reduce.addEventListener('change', syncMotion);
+		syncMotion();
+	});
+</script>
+
+<style>
+	.tour-view {
+		overflow-x: auto;
+		overflow-y: hidden;
+		border-radius: 6px;
+		background: linear-gradient(180deg, #181818, #121212 70%);
+		cursor: grab;
+		scrollbar-width: none;
+		overscroll-behavior-x: contain;
+	}
+	.tour-view::-webkit-scrollbar {
+		display: none;
+	}
+	.tour-view:focus-visible {
+		outline-offset: 2px;
+	}
+	.tour-view.dragging {
+		cursor: grabbing;
+		user-select: none;
+	}
+	.tour-track {
+		position: relative;
+	}
+	.tour-svg {
+		display: block;
+	}
+
+	.ink :global(*) {
+		fill: none;
+		stroke: rgb(255 255 255 / 0.85);
+		stroke-width: 1.2;
+		stroke-linejoin: round;
+		stroke-linecap: round;
+	}
+	/* 面の塗り：光は左上から。上面が明るく、右の側面が暗い（カバーのコーヒーと同じ） */
+	.ink .t {
+		fill: #4a4a4a;
+	}
+	.ink .u {
+		fill: #333333;
+	}
+	.ink .s {
+		fill: #262626;
+	}
+	/* フローニンゲンの赤レンガ・スレート・緑青 */
+	.ink .bu {
+		fill: #6a3a2e;
+	}
+	.ink .bt {
+		fill: #7d4a3c;
+	}
+	.ink .bs {
+		fill: #4c2921;
+	}
+	.ink .su {
+		fill: #2e3236;
+	}
+	.ink .st {
+		fill: #3c4146;
+	}
+	.ink .ss {
+		fill: #24272a;
+	}
+	.ink .cu {
+		fill: #3f7a68;
+	}
+	.ink .ct {
+		fill: #4f8f7a;
+	}
+	.ink .cs {
+		fill: #2d5a4c;
+	}
+	/* 赤門の朱と白壁 */
+	.ink .ru {
+		fill: #7a2a22;
+	}
+	.ink .rt {
+		fill: #8f372d;
+	}
+	.ink .rs {
+		fill: #561d18;
+	}
+	.ink .p {
+		fill: #8a8a86;
+	}
+	.ink :global(.dish) {
+		fill: #3a3a3a;
+	}
+	/* 豊田講堂の時計：青色 LED の青で光らせる */
+	.ink .clock circle {
+		fill: #0e1b2b;
+		stroke: #3d91f4;
+		stroke-width: 1.3;
+	}
+	.ink .clock path {
+		stroke: #7db8ff;
+		stroke-width: 1.2;
+	}
+	.ink .clock {
+		filter: drop-shadow(0 0 4px rgb(61 145 244 / 0.9));
+	}
+	/* 家族：set:html で入れるのでスコープ外。面の塗りは .t / .u と同じ */
+	.ink .family :global(path) {
+		stroke-width: 1.1;
+	}
+	.ink .family :global(.t) {
+		fill: #4a4a4a;
+	}
+	.ink .family :global(.u) {
+		fill: #333333;
+	}
+	.haze {
+		opacity: 0.5;
+		mix-blend-mode: screen;
+	}
+	.ink :global(.water) {
+		fill: #16202a;
+		stroke: rgb(255 255 255 / 0.35);
+		stroke-dasharray: 3 4;
+	}
+	.ink :global(ellipse.u) {
+		fill: #333333;
+	}
+	.ink :global(ellipse.t) {
+		fill: #3f3f3f;
+	}
+	/* 武者の刀と前立ては明るく、火花は黄色く光らせる */
+	.ink .duel :global(.blade) {
+		stroke: #ffffff;
+		stroke-width: 1.3;
+	}
+	.ink .duel :global(.crest) {
+		stroke: #e8c46a;
+		stroke-width: 1.3;
+	}
+	.ink .duel :global(.spark) {
+		stroke: #ffd36b;
+		stroke-width: 1.4;
+		filter: drop-shadow(0 0 3px #ffb020);
+	}
+	.ink .family :global(.s) {
+		fill: #262626;
+	}
+	.ink .light {
+		fill: #121212;
+		stroke-width: 1;
+	}
+	/* 信号は 青 → 黄 → 赤 の順に点く（実物の色。サイトのアクセントの緑とは別の、青寄りの色にする） */
+	.ink .lamp {
+		stroke: none;
+		filter: drop-shadow(0 0 3px currentColor);
+	}
+	.ink .lamp.red {
+		color: #ff5a4f;
+		fill: #ff5a4f;
+	}
+	.ink .lamp.amber {
+		color: #ffb020;
+		fill: #ffb020;
+	}
+	.ink .lamp.go {
+		color: #2fd3c0;
+		fill: #2fd3c0;
+	}
+	.ink .ground {
+		stroke: rgb(255 255 255 / 0.25);
+	}
+	.ink .road {
+		fill: #181818;
+		stroke-width: 1.2;
+	}
+	.ink .lane {
+		stroke: rgb(255 255 255 / 0.4);
+		stroke-dasharray: 10 12;
+	}
+	/* 進行方向が分かるよう、前にヘッドライトの光、後ろにスピード線 */
+	.ink .beam {
+		fill: rgb(255 255 255 / 0.07);
+		stroke: none;
+	}
+	.ink .speed {
+		stroke: rgb(255 255 255 / 0.35);
+	}
+	.ink .tail {
+		stroke: rgb(255 255 255 / 0.5);
+		stroke-width: 2;
+	}
+	.ink .tire {
+		fill: #121212;
+	}
+	.ink .scan circle {
+		stroke: rgb(255 255 255 / 0.6);
+		stroke-width: 1;
+	}
+	.ink .steam circle {
+		stroke: rgb(255 255 255 / 0.5);
+		stroke-width: 0.9;
+	}
+	.far .star {
+		fill: rgb(255 255 255 / 0.35);
+	}
+	.far .hill {
+		fill: none;
+		stroke: rgb(255 255 255 / 0.12);
+	}
+
+	.stops {
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		pointer-events: none;
+	}
+	.stops li {
+		position: absolute;
+		top: 10px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		translate: -50% 0;
+		white-space: nowrap;
+		line-height: 1.35;
+		text-align: center;
+	}
+	.stop-place {
+		font-size: 13px;
+		font-weight: 700;
+	}
+	.stop-note {
+		color: var(--muted);
+		font-size: 12px;
+	}
+</style>

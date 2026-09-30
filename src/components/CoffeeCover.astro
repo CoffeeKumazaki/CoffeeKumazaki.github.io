@@ -1,0 +1,349 @@
+---
+// About のカバー：ペンネーム "Coffee Kuma" にちなんだ、アイソメトリック線画のコーヒー。
+// 「焙煎」と「抽出」の 2 シーンをクリックで切り替える。アニメは SMIL で、
+// 再生・停止はページ側から svg.pauseAnimations() / unpauseAnimations() で行う。
+// 座標は iso() でビルド時に計算する（x は右下、y は左下、z は上）。
+
+const S = 0.95;
+const CX = 100;
+const CY = 128;
+const K = 0.866 * S;
+const H = 0.5 * S;
+
+type V = [number, number];
+const iso = (x: number, y: number, z: number): V => [CX + (x - y) * K, CY + (x + y) * H - z * S];
+const f = (n: number) => +n.toFixed(1);
+const pt = ([x, y]: V) => `${f(x)} ${f(y)}`;
+const poly = (ps: V[]) => `M${ps.map(pt).join('L')}Z`;
+
+// 直方体：見える 3 面（上・+x・+y）
+function box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) {
+	return {
+		top: poly([iso(x0, y0, z1), iso(x1, y0, z1), iso(x1, y1, z1), iso(x0, y1, z1)]),
+		right: poly([iso(x1, y0, z1), iso(x1, y1, z1), iso(x1, y1, z0), iso(x1, y0, z0)]),
+		left: poly([iso(x0, y1, z1), iso(x1, y1, z1), iso(x1, y1, z0), iso(x0, y1, z0)]),
+	};
+}
+
+// 水平な円は軸にそろった楕円になる
+const RX = 1.2247 * S;
+const RY = 0.7071 * S;
+function ellipse(x: number, y: number, z: number, r: number) {
+	const [cx, cy] = iso(x, y, z);
+	return { cx: f(cx), cy: f(cy), rx: f(r * RX), ry: f(r * RY) };
+}
+// 縦の円柱（上下で半径が違えば円錐台）。body = 側面のシルエット、top = 上面の楕円
+function cyl(x: number, y: number, z0: number, z1: number, r0: number, r1 = r0) {
+	const [bx, by] = iso(x, y, z0);
+	const [tx, ty] = iso(x, y, z1);
+	const b = [r0 * RX, r0 * RY];
+	const t = [r1 * RX, r1 * RY];
+	const body =
+		`M${f(tx - t[0])} ${f(ty)}L${f(bx - b[0])} ${f(by)}` +
+		`A${f(b[0])} ${f(b[1])} 0 0 0 ${f(bx + b[0])} ${f(by)}` +
+		`L${f(tx + t[0])} ${f(ty)}A${f(t[0])} ${f(t[1])} 0 0 0 ${f(tx - t[0])} ${f(ty)}Z`;
+	return { body, top: ellipse(x, y, z1, r1) };
+}
+
+// 平面上のローカル座標 (u, v) を画面に写す行列
+const flat = (x: number, y: number, z: number) => {
+	const [e, g] = iso(x, y, z);
+	return `matrix(${f(K)} ${f(H)} ${f(-K)} ${f(H)} ${f(e)} ${f(g)})`;
+};
+const faceX = (x: number, y: number, z: number) => {
+	const [e, g] = iso(x, y, z);
+	return `matrix(${f(-K)} ${f(H)} 0 ${f(-S)} ${f(e)} ${f(g)})`;
+};
+const faceY = (x: number, y: number, z: number) => {
+	const [e, g] = iso(x, y, z);
+	return `matrix(${f(K)} ${f(H)} 0 ${f(-S)} ${f(e)} ${f(g)})`;
+};
+
+// 共通：カウンター（ボクセルの板）と上面の目地
+const counter = box(-38, 38, -38, 38, -10, 0);
+const grid = [-19, 0, 19]
+	.flatMap((t) => [
+		`M${pt(iso(t, -38, 0))}L${pt(iso(t, 38, 0))}`,
+		`M${pt(iso(-38, t, 0))}L${pt(iso(38, t, 0))}`,
+	])
+	.join('');
+
+// 豆（ローカル座標で描いて、行列で平面に貼る）
+const bean = (u: number, v: number, a: number) =>
+	`<g transform="translate(${u} ${v}) rotate(${a})"><ellipse rx="2.6" ry="1.8"/><path d="M-1.8 0.3Q0 -0.6 1.8 0.3"/></g>`;
+
+// ---- 焙煎 ----
+const roaster = box(-36, -4, -26, 6, 0, 40);
+const drum = { at: faceX(-4, -10, 22), r: 12 };
+const drumBeans = [
+	[0, 8, 10],
+	[-5, 6, 70],
+	[6, 5, -30],
+	[-8, 1, 120],
+	[3, -3, 40],
+	[8, -2, 160],
+	[-3, -8, 15],
+]
+	.map(([u, v, a]) => bean(u, v, a))
+	.join('');
+const hopperNeck = cyl(-20, -10, 40, 45, 4);
+const hopper = cyl(-20, -10, 45, 58, 4.5, 11);
+const chimney = cyl(-30, -20, 40, 60, 3.5);
+const smokeAt = iso(-30, -20, 62);
+const panel = { at: faceY(-36, 6, 0) };
+const tray = cyl(20, 18, 0, 5, 16);
+const trayInner = ellipse(20, 18, 5, 13.5);
+const trayBeans = [
+	[5, 3, 20],
+	[-6, 4, 80],
+	[9, -5, -40],
+	[-3, -9, 130],
+	[-10, -2, 30],
+	[2, 10, 100],
+	[11, 4, 60],
+	[-7, 9, 150],
+	[0, -4, 10],
+]
+	.map(([u, v, a]) => bean(u, v, a))
+	.join('');
+const trayAt = flat(20, 18, 5);
+
+// ---- 抽出 ----
+const server = cyl(6, 6, 0, 28, 14);
+const serverTop = ellipse(6, 6, 28, 14);
+const coffeeTop = ellipse(6, 6, 4, 13.4);
+const coffeeRise = f(14 * S);
+const plate = cyl(6, 6, 28, 30.5, 17);
+const dripper = cyl(6, 6, 30.5, 48, 6, 17);
+const bed = ellipse(6, 6, 45, 13);
+const ribs = [-0.55, 0, 0.55]
+	.map((k) => {
+		const [bx, by] = iso(6, 6, 30.5);
+		const [tx, ty] = iso(6, 6, 48);
+		return `M${f(bx + k * 6 * RX)} ${f(by + 1)}L${f(tx + k * 17 * RX)} ${f(ty + 3)}`;
+	})
+	.join('');
+const dripFrom = iso(6, 6, 29);
+const dripTo = iso(6, 6, 12);
+const tip = iso(6, 6, 64);
+const pourTo = iso(6, 6, 46);
+const kettle = cyl(-24, 24, 40, 58, 11, 9);
+const kettleLid = cyl(-24, 24, 58, 60, 5);
+const knob = ellipse(-24, 24, 61.5, 1.8);
+const kBody = iso(-24, 24, 40);
+const spoutStart: V = [kBody[0] + 11 * RX * 0.95, kBody[1] - 4];
+const spout = `M${pt(spoutStart)}C${f(spoutStart[0] + 12)} ${f(spoutStart[1] + 2)} ${f(tip[0] - 18)} ${f(tip[1] - 26)} ${pt(tip)}`;
+const handleL: V = [kBody[0] - 10.5 * RX, kBody[1] - 16 * S];
+const handle = `M${pt([handleL[0], handleL[1] + 2])}C${f(handleL[0] - 12)} ${f(handleL[1] - 2)} ${f(handleL[0] - 8)} ${f(handleL[1] - 20)} ${pt([handleL[0] + 4, handleL[1] - 13])}`;
+const cup = cyl(24, -18, 0, 10, 7.5, 8.5);
+const cupTop = ellipse(24, -18, 10, 8.5);
+const cupCoffee = ellipse(24, -18, 8.5, 7.3);
+const cupAt = iso(24, -18, 5);
+const cupHandle = `M${f(cupAt[0] + 8.5 * RX - 1)} ${f(cupAt[1] - 5)}c6 -1 6 7 0 7`;
+const steamAt = iso(24, -18, 12);
+const serverHandleAt = iso(6 + 14 * 0.7, 6 - 14 * 0.7, 14);
+const serverHandle = `M${pt([serverHandleAt[0] + 1, serverHandleAt[1] - 7])}c8 0 8 12 0 12`;
+---
+
+<svg class="coffee" viewBox="0 0 200 200" aria-hidden="true" data-coffee>
+	<g class="ink">
+		<!-- カウンター -->
+		<path class="f3" d={counter.left} />
+		<path class="f2" d={counter.right} />
+		<path class="f1" d={counter.top} />
+		<path class="thin" d={grid} />
+
+		<!-- 焙煎：焙煎機・ホッパー・煙突・冷却トレイ -->
+		<g class="scene roast">
+			<path class="f0" d={chimney.body} />
+			<ellipse class="f0" {...chimney.top} />
+			<g class="smoke">
+				{
+					[0, 1.2, 2.4].map((d) => (
+						<circle cx={f(smokeAt[0])} cy={f(smokeAt[1])} r="2.5">
+							<animate attributeName="cy" values={`${f(smokeAt[1])};${f(smokeAt[1] - 26)}`} dur="3.6s" begin={`${d}s`} repeatCount="indefinite" />
+							<animate attributeName="r" values="2;6" dur="3.6s" begin={`${d}s`} repeatCount="indefinite" />
+							<animate attributeName="opacity" values="0;.9;0" dur="3.6s" begin={`${d}s`} repeatCount="indefinite" />
+							<animate attributeName="cx" values={`${f(smokeAt[0])};${f(smokeAt[0] + 5)};${f(smokeAt[0] - 2)}`} dur="3.6s" begin={`${d}s`} repeatCount="indefinite" />
+						</circle>
+					))
+				}
+			</g>
+			<path class="f3" d={roaster.left} />
+			<path class="f2" d={roaster.right} />
+			<path class="f1" d={roaster.top} />
+			<g transform={panel.at}>
+				<rect class="f0" x="5" y="8" width="11" height="24" rx="1" />
+				<circle class="f0" cx="10.5" cy="28" r="2" />
+				<circle class="f0" cx="10.5" cy="20" r="2" />
+			</g>
+			<g transform={drum.at}>
+				<circle class="f0" r={drum.r + 2} />
+				<circle class="thin" r={drum.r} />
+				<g>
+					<animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="3s" repeatCount="indefinite" />
+					<path class="thin" d={`M0 0L0 ${drum.r}M0 0L${f(drum.r * 0.866)} ${f(-drum.r / 2)}M0 0L${f(-drum.r * 0.866)} ${f(-drum.r / 2)}`} />
+					<g class="beans" set:html={drumBeans} />
+				</g>
+				<circle cx="0" cy="0" r="1.6" class="f1" />
+			</g>
+			<path class="f0" d={hopperNeck.body} />
+			<path class="f2" d={hopper.body} />
+			<ellipse class="f4" {...hopper.top} />
+			<path class="f2" d={tray.body} />
+			<ellipse class="f1" {...tray.top} />
+			<ellipse class="f4" {...trayInner} />
+			<g transform={trayAt}>
+				<g>
+					<animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="9s" repeatCount="indefinite" />
+					<path d="M0 0L14 0M0 0L-14 0" />
+					<g class="beans" set:html={trayBeans} />
+				</g>
+			</g>
+		</g>
+
+		<!-- 抽出：サーバー・ドリッパー・ケトル・カップ -->
+		<g class="scene brew">
+			<path class="f2" d={cup.body} />
+			<ellipse class="f1" {...cupTop} />
+			<ellipse class="coffee-liquid" {...cupCoffee} />
+			<path d={cupHandle} />
+			<g class="steam">
+				{
+					[-3, 3].map((dx, i) => (
+						<path
+							d={`M${f(steamAt[0] + dx)} ${f(steamAt[1])}c-3 -4 3 -7 0 -11c-3 -4 3 -7 0 -11`}
+							pathLength="1"
+							stroke-dasharray="0.45 0.55"
+						>
+							<animate attributeName="stroke-dashoffset" values="0;-1" dur="2.4s" begin={`${i * 0.8}s`} repeatCount="indefinite" />
+						</path>
+					))
+				}
+			</g>
+
+			<clipPath id="server-clip">
+				<path d={server.body} />
+			</clipPath>
+			<path class="glass" d={server.body} />
+			<g clip-path="url(#server-clip)">
+				<g>
+					<animateTransform attributeName="transform" type="translate" values={`0 0;0 -${coffeeRise};0 -${coffeeRise};0 0`} keyTimes="0;0.8;0.95;1" dur="9s" repeatCount="indefinite" />
+					<rect class="coffee-liquid" x={coffeeTop.cx - coffeeTop.rx} y={coffeeTop.cy} width={coffeeTop.rx * 2} height="60" />
+					<ellipse class="coffee-liquid" {...coffeeTop} />
+				</g>
+			</g>
+			<path class="line" d={server.body} />
+			<ellipse class="line" {...serverTop} />
+			<path d={serverHandle} />
+
+			<circle class="drip" cx={f(dripFrom[0])} cy={f(dripFrom[1])} r="1.3">
+				<animate attributeName="cy" values={`${f(dripFrom[1])};${f(dripTo[1])}`} dur="0.9s" repeatCount="indefinite" />
+				<animate attributeName="opacity" values="1;1;0" keyTimes="0;0.8;1" dur="0.9s" repeatCount="indefinite" />
+			</circle>
+
+			<path class="f2" d={plate.body} />
+			<ellipse class="f1" {...plate.top} />
+			<path class="f2" d={dripper.body} />
+			<path class="thin" d={ribs} />
+			<ellipse class="f1" {...dripper.top} />
+			<ellipse class="f4" {...bed}>
+				<animate attributeName="ry" values={`${bed.ry};${f(bed.ry * 0.8)};${bed.ry}`} dur="3s" repeatCount="indefinite" />
+			</ellipse>
+
+			<path
+				class="pour"
+				d={`M${pt(tip)}L${pt(pourTo)}`}
+				stroke-dasharray="3 2"
+			>
+				<animate attributeName="stroke-dashoffset" values="0;-10" dur="0.5s" repeatCount="indefinite" />
+			</path>
+			<g class="kettle">
+				<animateTransform attributeName="transform" type="rotate" values={`0 ${pt(tip)};-4 ${pt(tip)};0 ${pt(tip)}`} dur="3s" repeatCount="indefinite" />
+				<path d={handle} class="thick" />
+				<path d={spout} class="thick" />
+				<path class="f2" d={kettle.body} />
+				<ellipse class="f1" {...kettle.top} />
+				<path class="f2" d={kettleLid.body} />
+				<ellipse class="f1" {...kettleLid.top} />
+				<ellipse class="f1" {...knob} />
+			</g>
+		</g>
+	</g>
+</svg>
+
+<style>
+	.coffee {
+		width: 100%;
+		height: 100%;
+	}
+	.ink :global(*) {
+		fill: none;
+		stroke: rgb(255 255 255 / 0.88);
+		stroke-width: 1.1;
+		stroke-linejoin: round;
+		stroke-linecap: round;
+	}
+	/* 面の塗り：手前の線が奥を隠す。光は右上から */
+	.ink .f0 {
+		fill: #3a3a3a;
+	}
+	.ink .f1 {
+		fill: #4a4a4a;
+	}
+	.ink .f2 {
+		fill: #333333;
+	}
+	.ink .f3 {
+		fill: #282828;
+	}
+	.ink .f4 {
+		fill: #1c1c1c;
+	}
+	.ink .thin,
+	.ink :global(.beans *) {
+		stroke-width: 0.8;
+		stroke: rgb(255 255 255 / 0.5);
+	}
+	.ink :global(.beans ellipse) {
+		fill: #2a2a2a;
+		stroke: rgb(255 255 255 / 0.85);
+	}
+	.ink .thick {
+		stroke-width: 2.2;
+	}
+	.ink .glass {
+		fill: rgb(255 255 255 / 0.06);
+		stroke: none;
+	}
+	.ink .coffee-liquid {
+		fill: #141414;
+		stroke: rgb(255 255 255 / 0.55);
+	}
+	.ink rect.coffee-liquid {
+		stroke: none;
+	}
+	.ink .drip {
+		fill: rgb(255 255 255 / 0.85);
+		stroke: none;
+	}
+	.ink .pour {
+		stroke-width: 1.4;
+	}
+	.ink .smoke circle {
+		stroke: rgb(255 255 255 / 0.5);
+		stroke-width: 0.9;
+	}
+	.ink .steam path {
+		stroke: rgb(255 255 255 / 0.6);
+	}
+
+	/* シーン切り替え：data-scene に合わせてクロスフェード */
+	.scene {
+		transition: opacity 0.45s ease;
+	}
+	:global([data-scene='roast']) .brew,
+	:global([data-scene='brew']) .roast {
+		opacity: 0;
+	}
+</style>

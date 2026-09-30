@@ -1,6 +1,8 @@
 ---
 // インタラクティブな星図（アーティストページのヘッダー画像）。
 // 星の配置はシード付き乱数で固定し、ポインタに合わせて 2 層がずれる（パララックス）。
+import HandText from './HandText.astro';
+
 interface Props {
 	seed?: number;
 	count?: number;
@@ -73,7 +75,7 @@ for (let y = 0; y <= H; y += 60) grid += `M0 ${y}H${W}`;
 	</svg>
 	<span class="caption">{caption}</span>
 	<span class="hand-note sky-note">
-		{note}
+		<HandText text={note} />
 		<svg width="60" height="60" style="left:-58px;top:16px">
 			<path d="M54 4 Q14 4 8 52 M8 52 L3 43 M8 52 L15 45" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
 		</svg>

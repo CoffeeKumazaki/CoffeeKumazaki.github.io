@@ -1,0 +1,135 @@
+---
+// 見出し + ‹ › ボタン付きの横スクロール。中身は横一列の .albums（AlbumGrid row）を想定。
+// 全部見えているときはボタンを隠し、右に続きがあるときだけ右端をフェードさせる。
+import Icon from './Icon.astro';
+
+interface Props {
+	id: string;
+	title: string;
+}
+
+const { id, title } = Astro.props;
+---
+
+<div class="carousel" data-carousel>
+	<div class="car-head">
+		<h2 id={id} class="section-title">{title}</h2>
+		<div class="car-ctl" hidden>
+			<span class="car-count mono" aria-live="polite"></span>
+			<button class="car-btn" type="button" data-dir="-1" aria-label={`${title} を前へ`}>
+				<Icon name="chevron-left" size={18} />
+			</button>
+			<button class="car-btn" type="button" data-dir="1" aria-label={`${title} を次へ`}>
+				<Icon name="chevron-right" size={18} />
+			</button>
+		</div>
+	</div>
+	<div class="car-view">
+		<slot />
+	</div>
+</div>
+
+<script>
+	document.querySelectorAll<HTMLElement>('[data-carousel]').forEach((root) => {
+		const track = root.querySelector<HTMLElement>('.albums');
+		const ctl = root.querySelector<HTMLElement>('.car-ctl');
+		const count = root.querySelector<HTMLElement>('.car-count');
+		const [prev, next] = root.querySelectorAll<HTMLButtonElement>('.car-btn');
+		if (!track || !ctl || !count || !prev || !next) return;
+		const items = [...track.children] as HTMLElement[];
+
+		// 1 枚分の送り幅（カード幅 + gap）
+		const step = () => (items[1] ? items[1].offsetLeft - items[0].offsetLeft : track.clientWidth);
+
+		// 完全に見えているカードの番号（0 始まり）。1 枚も収まらない幅では一部でも見えているもの
+		const shown = () => {
+			const view = track.getBoundingClientRect();
+			const rects = items.map((el) => el.getBoundingClientRect());
+			let idx = rects.flatMap((r, i) => (r.left >= view.left - 1 && r.right <= view.right + 1 ? [i] : []));
+			if (!idx.length) idx = rects.flatMap((r, i) => (r.right > view.left && r.left < view.right ? [i] : []));
+			return idx.length ? idx : [0];
+		};
+
+		const update = () => {
+			const max = track.scrollWidth - track.clientWidth;
+			const overflow = max > 1;
+			ctl.hidden = !overflow;
+			root.classList.toggle('more', overflow && track.scrollLeft < max - 1);
+			if (!overflow) return;
+			const idx = shown();
+			count.textContent = `${idx[0] + 1}–${idx[idx.length - 1] + 1} / ${items.length}`;
+			prev.disabled = track.scrollLeft <= 1;
+			next.disabled = track.scrollLeft >= max - 1;
+		};
+
+		// 見えている枚数ぶん送る
+		const go = (dir: number) => {
+			track.scrollBy({ left: dir * shown().length * step() });
+		};
+		prev.addEventListener('click', () => go(-1));
+		next.addEventListener('click', () => go(1));
+
+		let raf = 0;
+		const schedule = () => {
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(update);
+		};
+		track.addEventListener('scroll', schedule, { passive: true });
+		new ResizeObserver(schedule).observe(track);
+		update();
+	});
+</script>
+
+<style>
+	.car-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 12px;
+	}
+	.car-head .section-title {
+		margin: 0;
+	}
+	.car-ctl {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.car-ctl[hidden] {
+		display: none;
+	}
+	.car-count {
+		color: var(--muted);
+		font-size: 11px;
+	}
+	.car-btn {
+		display: grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		border: 0;
+		border-radius: 50%;
+		background: var(--hover);
+		color: var(--fg);
+		cursor: pointer;
+		transition:
+			background-color 0.12s,
+			transform 0.12s;
+	}
+	.car-btn:hover:not(:disabled) {
+		background: #3a3a3a;
+		transform: scale(1.04);
+	}
+	.car-btn:disabled {
+		background: var(--panel-2);
+		color: rgb(255 255 255 / 0.3);
+		cursor: default;
+	}
+
+	/* 右に続きがあるときだけ右端をフェード */
+	.carousel.more .car-view {
+		-webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 80px), transparent);
+		mask-image: linear-gradient(90deg, #000 calc(100% - 80px), transparent);
+	}
+</style>
