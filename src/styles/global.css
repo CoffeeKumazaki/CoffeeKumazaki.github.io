@@ -1,0 +1,202 @@
+/* モノトーン + アクセント1色（緑）。アクセントは再生・現在地・選択中だけに使う。 */
+:root {
+	--bg: #000000;
+	--panel: #121212;
+	--panel-2: #1a1a1a;
+	--hover: #2a2a2a;
+	--line: #282828;
+	--fg: #ffffff;
+	--muted: #b3b3b3;
+	--dim: #6a6a6a;
+	--accent: #1ed760;
+	--accent-ink: #000000;
+	--radius: 8px;
+	--gap: 8px;
+	--player-h: 72px;
+	--font-sans: 'Figtree', 'Noto Sans JP', system-ui, sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, monospace;
+	--font-hand: 'Caveat', cursive;
+	color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+	-webkit-font-smoothing: antialiased;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--fg);
+	font-family: var(--font-sans);
+	font-size: 15px;
+	line-height: 1.6;
+}
+
+a {
+	color: inherit;
+	text-decoration: none;
+}
+
+img,
+svg {
+	display: block;
+}
+
+:focus-visible {
+	outline: 2px solid var(--fg);
+	outline-offset: 2px;
+	border-radius: 4px;
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+.mono {
+	font-family: var(--font-mono);
+}
+
+.muted {
+	color: var(--muted);
+}
+
+/* 共通パーツ */
+.section-title {
+	margin: 0 0 12px;
+	font-size: 24px;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+
+.cover {
+	display: grid;
+	place-items: center;
+	border-radius: 4px;
+	background: linear-gradient(135deg, #5a5a5a, #2e2e2e);
+	color: rgb(255 255 255 / 0.85);
+}
+
+.cover.v2 {
+	background: linear-gradient(135deg, #4a4a4a, #262626);
+}
+.cover.v3 {
+	background: linear-gradient(135deg, #3e3e3e, #1e1e1e);
+}
+.cover.v4 {
+	background: linear-gradient(135deg, #6a6a6a, #333333);
+}
+
+.play-btn {
+	display: grid;
+	place-items: center;
+	width: 56px;
+	height: 56px;
+	border: 0;
+	border-radius: 50%;
+	background: var(--accent);
+	color: var(--accent-ink);
+	cursor: pointer;
+	transition:
+		transform 0.12s,
+		background-color 0.12s;
+}
+.play-btn:hover {
+	transform: scale(1.04);
+	background: #3be477;
+}
+.play-btn:active {
+	transform: scale(0.97);
+}
+.play-btn .i-pause,
+.is-playing .play-btn .i-play,
+.play-btn[aria-pressed='true'] .i-play {
+	display: none;
+}
+.play-btn[aria-pressed='true'] .i-pause {
+	display: block;
+}
+
+.pill-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 16px;
+	border: 1px solid rgb(255 255 255 / 0.5);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--fg);
+	font: 700 14px/1.2 var(--font-sans);
+	cursor: pointer;
+	transition:
+		border-color 0.12s,
+		transform 0.12s;
+}
+.pill-btn:hover {
+	border-color: var(--fg);
+	transform: scale(1.03);
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	padding: 6px 12px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--hover);
+	color: var(--fg);
+	font: 500 13px/1.2 var(--font-sans);
+	cursor: pointer;
+	transition: background-color 0.12s;
+}
+.chip:hover {
+	background: #333333;
+}
+.chip[aria-pressed='true'] {
+	background: var(--fg);
+	color: var(--accent-ink);
+}
+
+/* 手書きメモ（下書き感）。広い画面だけに出す。 */
+.hand-note {
+	position: absolute;
+	display: none;
+	font-family: var(--font-hand);
+	font-size: 22px;
+	line-height: 1.05;
+	color: rgb(255 255 255 / 0.66);
+	white-space: nowrap;
+	pointer-events: none;
+	rotate: -4deg;
+}
+.hand-note svg {
+	position: absolute;
+	overflow: visible;
+}
+@media (min-width: 1280px) {
+	.hand-note {
+		display: block;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

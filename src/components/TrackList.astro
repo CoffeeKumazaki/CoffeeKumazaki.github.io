@@ -1,0 +1,128 @@
+---
+// Spotify の「人気曲」風のリスト（アルゴリズム実装などに使う）。
+import Icon from './Icon.astro';
+
+interface Item {
+	name: string;
+	description: string;
+	href: string;
+	stars?: number;
+	lang?: string;
+}
+
+interface Props {
+	items: Item[];
+	icon?: string;
+}
+
+const { items, icon = 'sigma' } = Astro.props;
+const coverVariant = ['', 'v2', 'v3', 'v4'];
+---
+
+<ol class="tracks">
+	{
+		items.map((t, i) => (
+			<li>
+				<a class="track" href={t.href} rel="noopener">
+					<span class="num mono">
+						<span class="n">{i + 1}</span>
+						<Icon name="play" size={14} class="p" />
+					</span>
+					<span class:list={['cover track-cover', coverVariant[i % 4]]}>
+						<Icon name={icon} size={18} />
+					</span>
+					<span class="track-text">
+						<span class="track-name">{t.name}</span>
+						<span class="track-desc">{t.description}</span>
+					</span>
+					<span class="stars mono">
+						{t.stars !== undefined && (
+							<>
+								<Icon name="star" size={13} />
+								{t.stars}
+							</>
+						)}
+					</span>
+					<span class="lang mono">{t.lang}</span>
+				</a>
+			</li>
+		))
+	}
+</ol>
+
+<style>
+	.tracks {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.track {
+		display: grid;
+		grid-template-columns: 24px 40px minmax(0, 1fr) 64px 40px;
+		align-items: center;
+		gap: 16px;
+		padding: 8px 12px;
+		border-radius: 6px;
+		transition: background-color 0.12s;
+	}
+	.track:hover {
+		background: var(--hover);
+	}
+	.num {
+		display: grid;
+		place-items: center;
+		color: var(--muted);
+	}
+	.num :global(.p) {
+		display: none;
+		color: var(--fg);
+	}
+	.track:hover .num .n {
+		display: none;
+	}
+	.track:hover .num :global(.p) {
+		display: block;
+	}
+	.track-cover {
+		width: 40px;
+		height: 40px;
+	}
+	.track-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		line-height: 1.35;
+	}
+	.track-name {
+		font-family: var(--font-mono);
+		font-size: 15px;
+	}
+	.track-desc {
+		overflow: hidden;
+		color: var(--muted);
+		font-size: 13px;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.stars {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		color: var(--muted);
+		font-size: 13px;
+	}
+	.lang {
+		color: var(--muted);
+		font-size: 13px;
+		text-align: right;
+	}
+	@media (max-width: 1023px) {
+		.track {
+			grid-template-columns: 20px 40px minmax(0, 1fr) 52px;
+			gap: 12px;
+		}
+		.lang {
+			display: none;
+		}
+	}
+</style>

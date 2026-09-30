@@ -1,0 +1,288 @@
+---
+import { getCollection } from 'astro:content';
+import Shell from '../layouts/Shell.astro';
+import Icon from '../components/Icon.astro';
+import Dial from '../components/Dial.astro';
+import StarField from '../components/StarField.astro';
+import AlbumGrid, { type Album } from '../components/AlbumGrid.astro';
+import { profile, apps, algorithms, prototypes } from '../data/profile';
+import { readingMinutes, formatDate } from '../lib/posts';
+
+const posts = (await getCollection('blog', ({ data }) => !data.draft))
+	.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
+	.slice(0, 4);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const coverVariant = ['', 'v2', 'v3', 'v4'];
+
+// Popular Work：学習アプリ（TODO が埋まったもの）→ アルゴリズム上位 → プロトタイプ
+const featured: Album[] = [
+	...apps
+		.filter((a) => !a.name.startsWith('TODO'))
+		.map((a) => ({ title: a.name, meta: 'Learning App', note: a.description, icon: a.icon, href: a.href })),
+	...algorithms.slice(0, 3).map((a) => ({
+		title: a.name,
+		meta: `Algorithm · ${a.lang} · ★ ${a.stars}`,
+		note: a.description,
+		icon: 'sigma',
+		href: a.href,
+		mono: true,
+	})),
+	...prototypes.slice(0, 2).map((p) => ({
+		title: p.name,
+		meta: 'Prototype',
+		note: p.description,
+		icon: 'flask-conical',
+		href: p.href,
+		mono: true,
+	})),
+];
+---
+
+<Shell
+	active="home"
+	player={{
+		title: profile.now.title + (profile.now.org ? ` · ${profile.now.org}` : ''),
+		subtitle: `${profile.name} · Now Playing`,
+		start: '00:00',
+		end: '24:00',
+		label: 'キャッチコピーの回転を止める・動かす',
+	}}
+>
+	<header class="hero" data-guide-y>
+		<StarField />
+		<p class="verified">
+			<Icon name="badge-check" size={22} class="badge" />
+			<span>Scientist → Engineer</span>
+		</p>
+		<h1 class="name">{profile.name}</h1>
+		<Dial class="hero-dial" />
+		<p class="listeners">
+			{profile.followers} followers on GitHub · {profile.nameJa} · {profile.location}
+		</p>
+	</header>
+
+	<div class="actions" data-guide-y>
+		<button id="dial-toggle" class="play-btn" type="button" aria-pressed="true" aria-label="キャッチコピーの回転を止める・動かす">
+			<Icon name="play" size={24} class="i-play" />
+			<Icon name="pause" size={24} class="i-pause" />
+		</button>
+		<a class="pill-btn" href={`${base}/about/`}>About me</a>
+		<a class="more" href="https://github.com/CoffeeKumazaki" rel="noopener" aria-label="GitHub">
+			<Icon name="github" size={22} />
+		</a>
+		<span class="hand-note note-green" aria-hidden="true">
+			緑はここだけ
+			<svg width="200" height="70" style="left:-206px;top:-44px">
+				<path d="M198 54 Q120 -40 12 50 M12 50 L15 39 M12 50 L23 49" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+			</svg>
+		</span>
+	</div>
+
+	<section class="block" aria-labelledby="popular" data-guide-y>
+		<div class="head-row">
+			<h2 id="popular" class="section-title">Popular Work</h2>
+			<a class="show-all" href={`${base}/work/`}>Show all</a>
+		</div>
+		<AlbumGrid items={featured} />
+	</section>
+
+	<section class="block last" aria-labelledby="episodes">
+		<div class="head-row">
+			<h2 id="episodes" class="section-title">Blog</h2>
+			<a class="show-all" href={`${base}/blog/`}>Show all</a>
+		</div>
+		<ul class="episodes">
+			{
+				posts.map((post, i) => (
+					<li>
+						<a class="episode" href={`${base}/blog/${post.id}/`}>
+							<span class:list={['cover ep-cover', coverVariant[(i + 1) % 4]]}>
+								<Icon name="audio-lines" size={22} />
+							</span>
+							<span class="ep-text">
+								<span class="ep-title">{post.data.title}</span>
+								<span class="ep-desc">{post.data.description}</span>
+								<span class="ep-meta mono">
+									{formatDate(post.data.date)} · {readingMinutes(post.body)} min read
+								</span>
+							</span>
+						</a>
+					</li>
+				))
+			}
+		</ul>
+	</section>
+</Shell>
+
+<script>
+	// 再生ボタン（ヒーローと再生バー）でキャッチコピーの回転を止める・動かす
+	const dials = document.querySelectorAll<HTMLElement>('[data-dial]');
+	const toggles = [document.getElementById('dial-toggle'), document.getElementById('player-toggle')].filter(
+		(b): b is HTMLElement => !!b,
+	);
+	let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const sync = () => {
+		dials.forEach((d) => d.classList.toggle('is-paused', !playing));
+		toggles.forEach((b) => b.setAttribute('aria-pressed', String(playing)));
+	};
+	toggles.forEach((b) =>
+		b.addEventListener('click', () => {
+			playing = !playing;
+			sync();
+		}),
+	);
+	sync();
+
+	// 再生バーの進捗 = 東京の今日の経過
+	const fill = document.getElementById('player-progress');
+	const hm = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Tokyo' });
+	const tick = () => {
+		const [h, m] = hm.format(new Date()).split(':').map(Number);
+		fill?.style.setProperty('--p', `${(((h * 60 + m) / 1440) * 100).toFixed(2)}%`);
+	};
+	tick();
+	setInterval(tick, 20_000);
+</script>
+
+<style>
+	.hero {
+		position: relative;
+		isolation: isolate;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		gap: 8px;
+		min-height: 420px;
+		padding: 72px 28px 24px;
+	}
+	/* 星図の上に、文字を読みやすくするための下向きフェード */
+	.hero::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		background: linear-gradient(180deg, rgb(18 18 18 / 0) 30%, rgb(18 18 18 / 0.55) 70%, var(--panel) 100%);
+		pointer-events: none;
+	}
+	.hero > :global(*:not(.sky)) {
+		position: relative;
+		z-index: 1;
+	}
+	.verified {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin: 0;
+		font-size: 14px;
+	}
+	.verified :global(.badge) {
+		color: #3d91f4;
+	}
+	.name {
+		margin: 0;
+		font-size: clamp(44px, 7vw, 104px);
+		font-weight: 900;
+		line-height: 1;
+		letter-spacing: -0.04em;
+	}
+	.hero :global(.hero-dial) {
+		margin-top: 8px;
+		font-size: clamp(20px, 2.4vw, 32px);
+	}
+	.listeners {
+		margin: 4px 0 0;
+		color: rgb(255 255 255 / 0.8);
+		font-size: 14px;
+	}
+
+	.actions {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 24px;
+		padding: 20px 28px;
+	}
+	.more {
+		color: var(--muted);
+	}
+	.more:hover {
+		color: var(--fg);
+	}
+	.note-green {
+		left: 320px;
+		top: 32px;
+	}
+
+	.block {
+		padding: 16px 28px 24px;
+	}
+	.block.last {
+		padding-bottom: 48px;
+	}
+	.head-row {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+	}
+	.show-all {
+		color: var(--muted);
+		font-size: 14px;
+		font-weight: 700;
+	}
+	.show-all:hover {
+		color: var(--fg);
+		text-decoration: underline;
+	}
+
+	.episodes {
+		display: flex;
+		flex-direction: column;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.episode {
+		display: flex;
+		gap: 16px;
+		padding: 12px;
+		border-top: 1px solid var(--line);
+		transition: background-color 0.12s;
+	}
+	.episode:hover {
+		background: var(--panel-2);
+	}
+	.ep-cover {
+		flex: none;
+		width: 64px;
+		height: 64px;
+	}
+	.ep-text {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+	.ep-title {
+		font-size: 16px;
+		font-weight: 700;
+	}
+	.ep-desc {
+		color: var(--muted);
+		font-size: 14px;
+	}
+	.ep-meta {
+		color: var(--dim);
+		font-size: 12px;
+	}
+
+	@media (max-width: 1023px) {
+		.hero {
+			min-height: 360px;
+			padding: 48px 20px 20px;
+		}
+		.actions,
+		.block {
+			padding-inline: 20px;
+		}
+	}
+</style>

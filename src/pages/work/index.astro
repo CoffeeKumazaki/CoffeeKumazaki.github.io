@@ -1,0 +1,210 @@
+---
+import Shell from '../../layouts/Shell.astro';
+import Icon from '../../components/Icon.astro';
+import TrackList from '../../components/TrackList.astro';
+import { profile, apps, algorithms, prototypes } from '../../data/profile';
+
+const total = apps.length + algorithms.length + prototypes.length;
+const coverVariant = ['', 'v2', 'v3', 'v4'];
+const sections = [
+	{ id: 'apps', name: 'Learning Apps' },
+	{ id: 'algorithms', name: 'Algorithms' },
+	{ id: 'prototypes', name: 'Prototypes' },
+];
+---
+
+<Shell
+	title="Work"
+	description="Work — 科学を学ぶアプリ、いろいろなアルゴリズム、プロトタイプ。"
+	active="work"
+	player={{ title: 'Work', subtitle: `${profile.name} · ${total} items`, label: '先頭の作品を開く' }}
+>
+	<header class="head" data-guide-y>
+		<div class="cover head-cover">
+			<Icon name="disc-3" size={72} />
+		</div>
+		<div class="head-text">
+			<p class="kind">Collection</p>
+			<h1 class="title">Work</h1>
+			<p class="desc">科学を学ぶアプリ、いろいろなアルゴリズム、プロトタイプ。</p>
+			<p class="meta">{profile.name} · {total} items</p>
+		</div>
+	</header>
+
+	<nav class="jump" aria-label="セクションへ移動" data-guide-y>
+		{
+			sections.map((s) => (
+				<a class="chip" href={`#${s.id}`}>
+					{s.name}
+				</a>
+			))
+		}
+	</nav>
+
+	<section id="apps" class="block" aria-labelledby="apps-h" data-guide-y>
+		<h2 id="apps-h" class="section-title">Learning Apps</h2>
+		<ul class="cards">
+			{
+				apps.map((a, i) => {
+					const Tag = a.href ? 'a' : 'div';
+					return (
+						<li>
+							<Tag class="card" href={a.href} rel={a.href ? 'noopener' : undefined}>
+								<span class:list={['cover card-cover', coverVariant[i % 4]]}>
+									<Icon name={a.icon} size={40} />
+								</span>
+								<span class="card-title">{a.name}</span>
+								<span class="card-desc">{a.description}</span>
+							</Tag>
+						</li>
+					);
+				})
+			}
+		</ul>
+	</section>
+
+	<section id="algorithms" class="block" aria-labelledby="algo-h" data-guide-y>
+		<h2 id="algo-h" class="section-title">Algorithms</h2>
+		<TrackList items={algorithms} />
+	</section>
+
+	<section id="prototypes" class="block last" aria-labelledby="proto-h">
+		<h2 id="proto-h" class="section-title">Prototypes</h2>
+		<ul class="cards">
+			{
+				prototypes.map((p, i) => (
+					<li>
+						<a class="card" href={p.href} rel="noopener">
+							<span class:list={['cover card-cover', coverVariant[(i + 2) % 4]]}>
+								<Icon name="flask-conical" size={36} />
+							</span>
+							<span class="card-title mono">{p.name}</span>
+							<span class="card-desc">{p.description ?? 'GitHub'}</span>
+						</a>
+					</li>
+				))
+			}
+		</ul>
+	</section>
+</Shell>
+
+<script>
+	// 再生バーのボタン：先頭の作品を開く
+	document.getElementById('player-toggle')?.addEventListener('click', () => {
+		const first = document.querySelector<HTMLAnchorElement>('a.card, a.track');
+		if (first) location.href = first.href;
+	});
+</script>
+
+<style>
+	.head {
+		display: flex;
+		align-items: flex-end;
+		gap: 28px;
+		padding: 56px 28px 24px;
+		background: linear-gradient(180deg, #535353 0%, #2a2a2a 60%, var(--panel) 100%);
+	}
+	.head-cover {
+		flex: none;
+		width: 200px;
+		height: 200px;
+		box-shadow: 0 8px 40px rgb(0 0 0 / 0.5);
+	}
+	.head-text {
+		min-width: 0;
+	}
+	.kind {
+		margin: 0;
+		font-size: 14px;
+		font-weight: 600;
+	}
+	.title {
+		margin: 4px 0 8px;
+		font-size: clamp(48px, 7vw, 96px);
+		font-weight: 900;
+		line-height: 1;
+		letter-spacing: -0.04em;
+	}
+	.desc {
+		margin: 0 0 6px;
+		color: rgb(255 255 255 / 0.8);
+	}
+	.meta {
+		margin: 0;
+		color: var(--muted);
+		font-size: 14px;
+	}
+	.jump {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 20px 28px 4px;
+	}
+	.block {
+		padding: 20px 28px 12px;
+		scroll-margin-top: 12px;
+	}
+	.block.last {
+		padding-bottom: 48px;
+	}
+	.cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+		gap: 16px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		height: 100%;
+		padding: 12px;
+		border-radius: 6px;
+		transition: background-color 0.12s;
+	}
+	a.card:hover {
+		background: var(--panel-2);
+	}
+	.card-cover {
+		aspect-ratio: 1;
+		margin-bottom: 6px;
+		box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+	}
+	.card-title {
+		overflow: hidden;
+		font-weight: 700;
+		line-height: 1.3;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.card-title.mono {
+		font-size: 14px;
+		font-weight: 500;
+	}
+	.card-desc {
+		color: var(--muted);
+		font-size: 13px;
+		line-height: 1.4;
+	}
+
+	@media (max-width: 1023px) {
+		.head {
+			flex-direction: column;
+			align-items: flex-start;
+			padding: 32px 20px 20px;
+		}
+		.head-cover {
+			width: 140px;
+			height: 140px;
+		}
+		.jump,
+		.block {
+			padding-inline: 20px;
+		}
+		.cards {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+</style>

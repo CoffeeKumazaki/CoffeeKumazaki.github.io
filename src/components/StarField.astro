@@ -1,0 +1,164 @@
+---
+// インタラクティブな星図（アーティストページのヘッダー画像）。
+// 星の配置はシード付き乱数で固定し、ポインタに合わせて 2 層がずれる（パララックス）。
+interface Props {
+	seed?: number;
+	count?: number;
+	caption?: string;
+	note?: string;
+}
+
+const { seed = 20061004, count = 190, caption = 'Fig. 1 — Ursa Major', note = '動かすと星がついてくる' } = Astro.props;
+
+function mulberry32(s: number) {
+	return () => {
+		s |= 0;
+		s = (s + 0x6d2b79f5) | 0;
+		let t = Math.imul(s ^ (s >>> 15), 1 | s);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+const W = 1200;
+const H = 400;
+const rand = mulberry32(seed);
+const stars = Array.from({ length: count }, () => ({
+	x: +(rand() * W).toFixed(1),
+	y: +(rand() * H).toFixed(1),
+	r: +(rand() ** 3 * 1.7 + 0.35).toFixed(2),
+	d: +(rand() * 5).toFixed(2),
+}));
+// おおぐま座・北斗七星（右寄せで配置し、狭い画面でも見切れないようにする）
+const dipper = [
+	[780, 117],
+	[853, 103],
+	[920, 130],
+	[983, 160],
+	[1010, 237],
+	[1107, 250],
+	[1127, 170],
+] as const;
+const line = [...dipper, dipper[3]].map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
+let grid = '';
+for (let x = 0; x <= W; x += 60) grid += `M${x} 0V${H}`;
+for (let y = 0; y <= H; y += 60) grid += `M0 ${y}H${W}`;
+---
+
+<div class="sky" data-sky aria-hidden="true">
+	<svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMaxYMid slice">
+		<defs>
+			<radialGradient id="star-glow">
+				<stop offset="0" stop-color="#fff" stop-opacity="0.9"></stop>
+				<stop offset="1" stop-color="#fff" stop-opacity="0"></stop>
+			</radialGradient>
+		</defs>
+		<path d={grid} class="grid"></path>
+		<g class="layer" data-depth="8">
+			{stars.map((s) => <circle cx={s.x} cy={s.y} r={s.r} class="star" style={`animation-delay:-${s.d}s`} />)}
+		</g>
+		<g class="layer" data-depth="22">
+			<path d={line} class="const-line"></path>
+			{
+				dipper.map(([x, y]) => (
+					<g>
+						<circle cx={x} cy={y} r="12" fill="url(#star-glow)" opacity="0.25" />
+						<circle cx={x} cy={y} r="2.8" class="const-star" />
+					</g>
+				))
+			}
+		</g>
+		<text x="14" y="22" class="label">RA 11h</text>
+		<text x="14" y={H - 14} class="label">DEC +55°</text>
+	</svg>
+	<span class="caption">{caption}</span>
+	<span class="hand-note sky-note">
+		{note}
+		<svg width="60" height="60" style="left:-58px;top:16px">
+			<path d="M54 4 Q14 4 8 52 M8 52 L3 43 M8 52 L15 45" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
+		</svg>
+	</span>
+</div>
+
+<script>
+	// ポインタに合わせて層をずらす。動きを減らす設定・タッチ端末では何もしない。
+	const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const fine = matchMedia('(pointer: fine)').matches;
+	document.querySelectorAll<HTMLElement>('[data-sky]').forEach((sky) => {
+		if (reduce || !fine) return;
+		const host = sky.parentElement ?? sky;
+		const layers = Array.from(sky.querySelectorAll<SVGGElement>('.layer'));
+		host.addEventListener('pointermove', (e) => {
+			const r = host.getBoundingClientRect();
+			const nx = (e.clientX - r.left) / r.width - 0.5;
+			const ny = (e.clientY - r.top) / r.height - 0.5;
+			for (const l of layers) {
+				const d = Number(l.dataset.depth);
+				l.style.transform = `translate(${(nx * d).toFixed(2)}px, ${(ny * d).toFixed(2)}px)`;
+			}
+		});
+		host.addEventListener('pointerleave', () => layers.forEach((l) => (l.style.transform = '')));
+	});
+</script>
+
+<style>
+	.sky {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		background: radial-gradient(120% 100% at 85% 25%, #2e2e2e, #141414 70%);
+	}
+	.sky > svg {
+		width: 100%;
+		height: 100%;
+	}
+	.grid {
+		fill: none;
+		stroke: rgb(255 255 255 / 0.05);
+		stroke-width: 1;
+	}
+	.layer {
+		transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	.star {
+		fill: #fff;
+		opacity: 0.55;
+		animation: twinkle 5s ease-in-out infinite;
+	}
+	@keyframes twinkle {
+		50% {
+			opacity: 0.12;
+		}
+	}
+	.const-line {
+		fill: none;
+		stroke: rgb(255 255 255 / 0.55);
+		stroke-width: 1.2;
+		stroke-dasharray: 4 5;
+	}
+	.const-star {
+		fill: #fff;
+	}
+	.label {
+		fill: rgb(255 255 255 / 0.4);
+		font: 11px var(--font-mono);
+		letter-spacing: 0.04em;
+	}
+	.caption {
+		position: absolute;
+		right: 16px;
+		bottom: 12px;
+		color: rgb(255 255 255 / 0.45);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+	}
+	.sky-note {
+		right: 24px;
+		top: 22px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.star {
+			animation: none;
+		}
+	}
+</style>

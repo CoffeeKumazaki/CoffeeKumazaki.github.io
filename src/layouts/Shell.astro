@@ -1,0 +1,623 @@
+---
+// Spotify 風の画面の枠組み：ライブラリ / メイン / 補助パネル / 再生バー。
+// 再生バーのボタンの役割は各ページのスクリプトが決める（#player-toggle を使う）。
+import '../styles/global.css';
+import Icon from '../components/Icon.astro';
+import { site, profile, categories } from '../data/profile';
+
+interface Props {
+	title?: string;
+	description?: string;
+	active?: 'home' | 'about' | 'work' | 'blog' | `category:${string}`;
+	player: { title: string; subtitle: string; start?: string; end?: string; label?: string };
+	math?: boolean;
+}
+
+const { title, description = site.description, active = 'home', player, math = false } = Astro.props;
+const pageTitle = title ? `${title} — ${site.title}` : `${site.title} — Universe × Technology × Engineering`;
+const hasSide = Astro.slots.has('side');
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const href = (p: string) => `${base}${p}`;
+const canonical = new URL(Astro.url.pathname, Astro.site ?? site.url).href;
+---
+
+<!doctype html>
+<html lang="ja">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content={description} />
+		<meta name="theme-color" content="#000000" />
+		<link rel="canonical" href={canonical} />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={description} />
+		<meta property="og:type" content={active === 'blog' && title ? 'article' : 'website'} />
+		<meta property="og:url" content={canonical} />
+		<meta name="generator" content={Astro.generator} />
+		<link rel="icon" href={href('/favicon.ico')} />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@500&display=swap"
+		/>
+		{math && <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.css" />}
+		<title>{pageTitle}</title>
+	</head>
+	<body>
+		<a class="skip" href="#main">本文へスキップ</a>
+		<div class:list={['app', { 'has-side': hasSide }]}>
+			<aside class="library" data-guide aria-label="ライブラリ">
+				<a class="brand" href={href('/')} aria-label="ホーム">
+					<span class="brand-mark">{profile.initials}</span>
+					<span class="brand-name">{profile.name}</span>
+				</a>
+				<nav class="lib-nav" aria-label="メインナビゲーション">
+					<a class="lib-link" href={href('/about/')} aria-current={active === 'about' ? 'page' : undefined}>
+						<Icon name="user-round" />
+						<span>About</span>
+					</a>
+					<a class="lib-link" href={href('/work/')} aria-current={active === 'work' ? 'page' : undefined}>
+						<Icon name="disc-3" />
+						<span>Work</span>
+					</a>
+					<a class="lib-link" href={href('/blog/')} aria-current={active === 'blog' ? 'page' : undefined}>
+						<Icon name="mic-vocal" />
+						<span>Blog</span>
+					</a>
+				</nav>
+				<div class="lib-box">
+					<div class="lib-head">
+						<Icon name="library" size={22} />
+						<span>Your Library</span>
+					</div>
+					<ul class="lib-list">
+						{
+							categories.map((p, i) => (
+								<li>
+									<a
+										class="lib-item"
+										href={href(`/blog/?category=${p.key}`)}
+										aria-current={active === `category:${p.key}` ? 'page' : undefined}
+									>
+										<span class:list={['cover lib-cover', `v${(i % 3) + 2}`]}>
+											<Icon name={p.icon} size={20} />
+										</span>
+										<span class="lib-text">
+											<span class="lib-name">{p.name}</span>
+											<span class="lib-sub">Playlist · {p.label}</span>
+										</span>
+									</a>
+								</li>
+							))
+						}
+						<li>
+							<a class="lib-item" href="https://github.com/CoffeeKumazaki?tab=repositories" rel="noopener">
+								<span class="cover lib-cover v4"><Icon name="github" size={20} /></span>
+								<span class="lib-text">
+									<span class="lib-name">Repositories</span>
+									<span class="lib-sub">GitHub · 37 repos</span>
+								</span>
+							</a>
+						</li>
+						<li>
+							<a
+								class="lib-item"
+								href="https://scholar.google.com/citations?user=GBHtJDYAAAAJ"
+								rel="noopener"
+							>
+								<span class="cover lib-cover"><Icon name="graduation-cap" size={20} /></span>
+								<span class="lib-text">
+									<span class="lib-name">Papers</span>
+									<span class="lib-sub">Google Scholar · 9 papers</span>
+								</span>
+							</a>
+						</li>
+					</ul>
+				</div>
+			</aside>
+
+			<main id="main" class="main" data-guide tabindex="-1">
+				<slot />
+			</main>
+
+			{
+				hasSide && (
+					<aside class="side" data-guide>
+						<slot name="side" />
+					</aside>
+				)
+			}
+
+			<footer class="player" data-guide-row aria-label="再生バー">
+				<div class="np">
+					<span class="cover np-cover v2"><Icon name="audio-lines" size={22} /></span>
+					<span class="np-text">
+						<span class="np-title">{player.title}</span>
+						<span class="np-sub">{player.subtitle}</span>
+					</span>
+				</div>
+				<div class="controls">
+					<div class="buttons">
+						<Icon name="shuffle" size={18} class="ctl" />
+						<Icon name="skip-back" size={18} class="ctl" />
+						<button id="player-toggle" class="toggle" type="button" aria-pressed="false" aria-label={player.label ?? '再生'}>
+							<Icon name="play" size={16} class="i-play" />
+							<Icon name="pause" size={16} class="i-pause" />
+						</button>
+						<Icon name="skip-forward" size={18} class="ctl" />
+						<Icon name="repeat" size={18} class="ctl" />
+					</div>
+					<div class="progress">
+						<span class="mono t">{player.start ?? ''}</span>
+						<span class="track"><span id="player-progress" class="fill"></span></span>
+						<span class="mono t">{player.end ?? ''}</span>
+					</div>
+				</div>
+				<div class="extras">
+					<a href={`mailto:${profile.email}`} aria-label="メール"><Icon name="mail" size={18} /></a>
+					<a href="https://github.com/CoffeeKumazaki" rel="noopener" aria-label="GitHub"><Icon name="github" size={18} /></a>
+					<a href="https://www.linkedin.com/in/kohei-kumazaki/" rel="noopener" aria-label="LinkedIn"><Icon name="linkedin" size={18} /></a>
+				</div>
+			</footer>
+		</div>
+
+		<svg id="guides" class="guides" aria-hidden="true"></svg>
+	</body>
+</html>
+
+<script>
+	// 下書きの補助線：[data-guide] の左右端に縦線、[data-guide-row] と main 内の [data-guide-y] に横線。
+	const svg = document.getElementById('guides');
+	const main = document.getElementById('main');
+	const NS = 'http://www.w3.org/2000/svg';
+	const wide = matchMedia('(min-width: 1280px)');
+
+	function draw() {
+		if (!svg) return;
+		svg.replaceChildren();
+		if (!wide.matches) return;
+		const W = innerWidth;
+		const H = innerHeight;
+		svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+		const xs = new Set<number>();
+		document.querySelectorAll<HTMLElement>('[data-guide]').forEach((el) => {
+			const r = el.getBoundingClientRect();
+			xs.add(Math.round(r.left));
+			xs.add(Math.round(r.right));
+		});
+		const ys = new Set<number>();
+		const mr = main?.getBoundingClientRect();
+		document.querySelectorAll<HTMLElement>('[data-guide-row], [data-guide-y]').forEach((el) => {
+			const r = el.getBoundingClientRect();
+			const y = el.hasAttribute('data-guide-row') ? r.top : r.bottom;
+			if (mr && el.hasAttribute('data-guide-y') && (y < mr.top + 4 || y > mr.bottom - 4)) return;
+			ys.add(Math.round(y));
+		});
+		// パネル間の溝の両側など、近い線は 1 本（中点）にまとめる
+		const merge = (vals: Set<number>, lo: number, hi: number) => {
+			const out: number[] = [];
+			for (const v of [...vals].filter((v) => v > lo + 2 && v < hi - 2).sort((a, b) => a - b)) {
+				const last = out.length - 1;
+				if (last >= 0 && v - out[last] < 12) out[last] = Math.round((out[last] + v) / 2);
+				else out.push(v);
+			}
+			return out;
+		};
+		const X = merge(xs, 0, W);
+		const Y = merge(ys, 0, H);
+		const path = (d: string, cls: string) => {
+			const p = document.createElementNS(NS, 'path');
+			p.setAttribute('d', d);
+			p.setAttribute('class', cls);
+			svg.appendChild(p);
+		};
+		path(X.map((x) => `M${x + 0.5} 0V${H}`).join('') + Y.map((y) => `M0 ${y + 0.5}H${W}`).join(''), 'g-line');
+		path(X.flatMap((x) => Y.map((y) => `M${x - 6} ${y + 0.5}H${x + 7}M${x + 0.5} ${y - 6}V${y + 7}`)).join(''), 'g-mark');
+		X.forEach((x) => {
+			const t = document.createElementNS(NS, 'text');
+			t.setAttribute('x', String(x + 4));
+			t.setAttribute('y', '14');
+			t.setAttribute('class', 'g-label');
+			t.textContent = String(x);
+			svg.appendChild(t);
+		});
+	}
+
+	let raf = 0;
+	const schedule = () => {
+		cancelAnimationFrame(raf);
+		raf = requestAnimationFrame(draw);
+	};
+	addEventListener('resize', schedule);
+	main?.addEventListener('scroll', schedule, { passive: true });
+	addEventListener('scroll', schedule, { passive: true });
+	wide.addEventListener('change', schedule);
+	document.fonts?.ready.then(schedule);
+	schedule();
+</script>
+
+<style>
+	.skip {
+		position: absolute;
+		left: 8px;
+		top: -40px;
+		z-index: 10;
+		padding: 8px 12px;
+		border-radius: 4px;
+		background: var(--fg);
+		color: var(--accent-ink);
+		font-weight: 700;
+	}
+	.skip:focus {
+		top: 8px;
+	}
+
+	.app {
+		display: grid;
+		grid-template-columns: 300px minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr) var(--player-h);
+		grid-template-areas:
+			'lib main'
+			'player player';
+		gap: var(--gap);
+		height: 100dvh;
+		padding: var(--gap) var(--gap) 0;
+	}
+	.app.has-side {
+		grid-template-columns: 300px minmax(0, 1fr) 320px;
+		grid-template-areas:
+			'lib main side'
+			'player player player';
+	}
+
+	.library {
+		grid-area: lib;
+		display: flex;
+		flex-direction: column;
+		gap: var(--gap);
+		min-height: 0;
+	}
+	.brand,
+	.lib-nav,
+	.lib-box {
+		border-radius: var(--radius);
+		background: var(--panel);
+	}
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 14px 16px;
+		font-weight: 800;
+	}
+	.brand-mark {
+		display: grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		border-radius: 50%;
+		background: var(--fg);
+		color: var(--accent-ink);
+		font-size: 12px;
+		font-weight: 900;
+	}
+	.lib-nav {
+		display: flex;
+		flex-direction: column;
+		padding: 8px;
+	}
+	.lib-link {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		padding: 10px 12px;
+		border-radius: 6px;
+		color: var(--muted);
+		font-weight: 700;
+		transition: color 0.12s;
+	}
+	.lib-link:hover,
+	.lib-link[aria-current='page'] {
+		color: var(--fg);
+	}
+	.lib-box {
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
+		padding: 8px;
+	}
+	.lib-head {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 8px 12px 12px;
+		color: var(--muted);
+		font-weight: 700;
+	}
+	.lib-list {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.lib-item {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 6px 8px;
+		border-radius: 6px;
+		transition: background-color 0.12s;
+	}
+	.lib-item:hover {
+		background: var(--hover);
+	}
+	.lib-item[aria-current='page'] {
+		background: var(--hover);
+	}
+	.lib-item[aria-current='page'] .lib-name {
+		color: var(--accent);
+	}
+	.lib-cover {
+		flex: none;
+		width: 48px;
+		height: 48px;
+	}
+	.lib-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		line-height: 1.35;
+	}
+	.lib-name {
+		font-weight: 500;
+	}
+	.lib-sub {
+		overflow: hidden;
+		color: var(--muted);
+		font-size: 13px;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.main {
+		grid-area: main;
+		position: relative;
+		min-height: 0;
+		overflow: auto;
+		border-radius: var(--radius);
+		background: var(--panel);
+		outline: none;
+		scrollbar-color: #444 transparent;
+	}
+	.side {
+		grid-area: side;
+		min-height: 0;
+		overflow: auto;
+		border-radius: var(--radius);
+		background: var(--panel);
+	}
+
+	.player {
+		grid-area: player;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+		align-items: center;
+		gap: 16px;
+		padding: 0 8px;
+	}
+	.np {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-width: 0;
+	}
+	.np-cover {
+		flex: none;
+		width: 56px;
+		height: 56px;
+	}
+	.np-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		line-height: 1.35;
+	}
+	.np-title {
+		overflow: hidden;
+		font-size: 14px;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.np-sub {
+		color: var(--muted);
+		font-size: 12px;
+	}
+	.controls {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+	}
+	.buttons {
+		display: flex;
+		align-items: center;
+		gap: 22px;
+		color: var(--muted);
+	}
+	.toggle {
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		border: 0;
+		border-radius: 50%;
+		background: var(--fg);
+		color: var(--accent-ink);
+		cursor: pointer;
+		transition: transform 0.12s;
+	}
+	.toggle:hover {
+		transform: scale(1.06);
+	}
+	.toggle :global(.i-pause) {
+		display: none;
+	}
+	.toggle[aria-pressed='true'] :global(.i-play) {
+		display: none;
+	}
+	.toggle[aria-pressed='true'] :global(.i-pause) {
+		display: block;
+	}
+	.progress {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: min(560px, 100%);
+		color: var(--muted);
+		font-size: 11px;
+	}
+	.track {
+		position: relative;
+		flex: 1;
+		height: 4px;
+		overflow: hidden;
+		border-radius: 2px;
+		background: #4d4d4d;
+	}
+	.fill {
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: var(--p, 0%);
+		border-radius: 2px;
+		background: var(--fg);
+	}
+	.track:hover .fill {
+		background: var(--accent);
+	}
+	.extras {
+		display: flex;
+		justify-content: flex-end;
+		gap: 16px;
+		padding-right: 8px;
+		color: var(--muted);
+	}
+	.extras a:hover {
+		color: var(--fg);
+	}
+
+	.guides {
+		position: fixed;
+		inset: 0;
+		z-index: 5;
+		width: 100vw;
+		height: 100vh;
+		pointer-events: none;
+	}
+	.guides :global(.g-line) {
+		fill: none;
+		stroke: rgb(255 255 255 / 0.1);
+		stroke-width: 1;
+	}
+	.guides :global(.g-mark) {
+		fill: none;
+		stroke: rgb(255 255 255 / 0.4);
+		stroke-width: 1;
+	}
+	.guides :global(.g-label) {
+		fill: rgb(255 255 255 / 0.4);
+		font: 10px var(--font-mono);
+	}
+
+	/* タブレット：各カラムを細くする */
+	@media (max-width: 1279px) {
+		.app {
+			grid-template-columns: 240px minmax(0, 1fr);
+		}
+		.app.has-side {
+			grid-template-columns: 240px minmax(0, 1fr) 280px;
+		}
+	}
+
+	/* スマホ：1カラム。ページ全体がスクロールし、再生バーは下に固定 */
+	@media (max-width: 1023px) {
+		.app,
+		.app.has-side {
+			display: block;
+			height: auto;
+			padding: 0 0 calc(var(--player-h) + 8px);
+		}
+		.library {
+			position: sticky;
+			top: 0;
+			z-index: 3;
+			flex-direction: row;
+			align-items: center;
+			gap: 0;
+			padding: 8px 12px;
+			background: rgb(0 0 0 / 0.85);
+			backdrop-filter: blur(12px);
+		}
+		.brand {
+			padding: 4px;
+			background: none;
+		}
+		.brand-name {
+			display: none;
+		}
+		.lib-nav {
+			flex-direction: row;
+			padding: 0;
+			background: none;
+		}
+		.lib-link {
+			gap: 6px;
+			padding: 8px 10px;
+			font-size: 14px;
+		}
+		.lib-box {
+			display: none;
+		}
+		.main {
+			overflow: visible;
+			border-radius: 0;
+		}
+		.app.has-side .side {
+			display: block;
+			margin-top: 8px;
+			overflow: visible;
+			border-radius: 0;
+		}
+		.player {
+			position: fixed;
+			inset: auto 8px 8px;
+			z-index: 4;
+			grid-template-columns: minmax(0, 1fr) auto;
+			height: 60px;
+			padding: 0 12px 0 6px;
+			border-radius: var(--radius);
+			background: #2a2a2a;
+		}
+		.np-cover {
+			width: 44px;
+			height: 44px;
+		}
+		.extras,
+		.buttons :global(.ctl) {
+			display: none;
+		}
+		.controls {
+			position: static;
+		}
+		.progress {
+			position: absolute;
+			inset: auto 8px 0;
+			width: auto;
+		}
+		.progress .t {
+			display: none;
+		}
+		.track {
+			height: 2px;
+		}
+	}
+</style>

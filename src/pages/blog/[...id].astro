@@ -1,0 +1,582 @@
+---
+import { getCollection, render } from 'astro:content';
+import Shell from '../../layouts/Shell.astro';
+import Icon from '../../components/Icon.astro';
+import { profile, categories } from '../../data/profile';
+import { readingMinutes, formatDate } from '../../lib/posts';
+
+export async function getStaticPaths() {
+	const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+		(a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+	);
+	return posts.map((post, i) => ({
+		params: { id: post.id },
+		props: { post, newer: posts[i - 1], older: posts[i + 1] },
+	}));
+}
+
+const { post, newer, older } = Astro.props;
+const { Content, headings } = await render(post);
+const chapters = headings.filter((h) => h.depth === 2);
+const minutes = readingMinutes(post.body);
+const category = categories.find((p) => p.key === post.data.category);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const editUrl = `https://github.com/CoffeeKumazaki/CoffeeKumazaki.github.io/blob/main/src/content/blog/${post.id}.md`;
+---
+
+<Shell
+	title={post.data.title}
+	description={post.data.description}
+	active="blog"
+	math
+	player={{ title: post.data.title, subtitle: 'Field Notes', start: '0:00', end: `${minutes}:00`, label: '読む速さに合わせて自動でスクロール' }}
+>
+	<header class="hero" data-guide-y>
+		<div class="cover hero-cover">
+			<svg viewBox="0 0 200 200" aria-hidden="true">
+				<path
+					d="M20 170 H60 C120 170 150 150 165 110 C175 80 170 55 150 45"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="5"
+					stroke-linecap="round"
+				></path>
+			</svg>
+			<span class="hero-mark">FIELD<br />NOTES</span>
+		</div>
+		<div class="hero-text">
+			<p class="kind">Episode{category && ` · ${category.name}`}</p>
+			<h1 class="title">{post.data.title}</h1>
+			<p class="show">
+				<a href={`${base}/blog/`}>Field Notes</a> — {profile.name}
+			</p>
+			<p class="meta">
+				<time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time> · {minutes} min read
+			</p>
+		</div>
+	</header>
+
+	<div class="actions" data-guide-y>
+		<button id="read-toggle" class="play-btn" type="button" aria-pressed="false" aria-label="読む速さに合わせて自動でスクロール">
+			<Icon name="play" size={24} class="i-play" />
+			<Icon name="pause" size={24} class="i-pause" />
+		</button>
+		<button id="share" class="pill-btn" type="button">
+			<Icon name="link" size={16} />
+			<span data-label>リンクをコピー</span>
+		</button>
+		<a class="more" href={editUrl} rel="noopener" aria-label="GitHub で編集">
+			<Icon name="pencil" size={20} />
+		</a>
+		<span class="hand-note note-play" aria-hidden="true">
+			▶ で読む速さに合わせてスクロール
+			<svg width="290" height="70" style="left:-296px;top:-44px">
+				<path d="M288 54 Q170 -44 12 50 M12 50 L15 39 M12 50 L23 49" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
+			</svg>
+		</span>
+	</div>
+
+	<div class="columns">
+		<article class="transcript" aria-labelledby="transcript-h">
+			<h2 id="transcript-h" class="section-title">Transcript</h2>
+			<div class="prose" data-prose>
+				<Content />
+			</div>
+			{
+				post.data.tags.length > 0 && (
+					<p class="tags">
+						{post.data.tags.map((t) => (
+							<span class="mono">#{t}</span>
+						))}
+					</p>
+				)
+			}
+		</article>
+
+		<aside class="chapters" aria-label="チャプター">
+			<h2 class="section-title">Chapters</h2>
+			<ol class="ch-list">
+				{
+					chapters.map((h, i) => (
+						<li>
+							<a class="ch" href={`#${h.slug}`} data-chapter={h.slug}>
+								<span class="ch-num mono">{i + 1}</span>
+								<span class="ch-text">
+									<span class="ch-title">{h.text}</span>
+									<span class="ch-time mono" data-chapter-time={h.slug}>
+										–:–
+									</span>
+								</span>
+							</a>
+						</li>
+					))
+				}
+			</ol>
+			<span class="hand-note note-now" aria-hidden="true">
+				いま読んでいる段落は
+				<br />
+				白く光る
+			</span>
+		</aside>
+	</div>
+
+	<nav class="pager" aria-label="前後のエピソード">
+		{
+			older ? (
+				<a class="pg" href={`${base}/blog/${older.id}/`}>
+					<span class="pg-k mono">← Previous</span>
+					<span class="pg-t">{older.data.title}</span>
+				</a>
+			) : (
+				<span />
+			)
+		}
+		{
+			newer && (
+				<a class="pg next" href={`${base}/blog/${newer.id}/`}>
+					<span class="pg-k mono">Next →</span>
+					<span class="pg-t">{newer.data.title}</span>
+				</a>
+			)
+		}
+	</nav>
+</Shell>
+
+<script>
+	const main = document.getElementById('main') as HTMLElement;
+	const prose = document.querySelector<HTMLElement>('[data-prose]');
+	const fill = document.getElementById('player-progress');
+	const startLabel = document.querySelector<HTMLElement>('.player .progress .t');
+	const toggles = [document.getElementById('read-toggle'), document.getElementById('player-toggle')].filter(
+		(b): b is HTMLElement => !!b,
+	);
+
+	// スクロールする要素：広い画面では main、狭い画面ではページ全体
+	const scroller = () =>
+		getComputedStyle(main).overflowY === 'auto' && main.scrollHeight > main.clientHeight
+			? main
+			: (document.scrollingElement as HTMLElement);
+
+	// 段落ごとの目安時刻（1 分 ≒ 500 文字）
+	const blocks = prose ? (Array.from(prose.children) as HTMLElement[]) : [];
+	const CPM = 500;
+	let acc = 0;
+	const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+	blocks.forEach((b) => {
+		b.dataset.ts = fmt((acc / CPM) * 60);
+		const isCode = b.tagName === 'PRE';
+		acc += isCode ? 0 : (b.textContent ?? '').replace(/\s+/g, '').length;
+		if (/^H[23]$/.test(b.tagName) && b.id) {
+			const t = document.querySelector<HTMLElement>(`[data-chapter-time="${b.id}"]`);
+			if (t) t.textContent = b.dataset.ts;
+		}
+	});
+	const totalSec = Math.max(60, (acc / CPM) * 60);
+
+	// いま読んでいる段落・チャプター・進捗
+	let current: HTMLElement | null = null;
+	function update() {
+		const sc = scroller();
+		const top = sc === main ? main.getBoundingClientRect().top : 0;
+		const view = sc === main ? main.clientHeight : innerHeight;
+		const line = top + view * 0.38;
+		let best: HTMLElement | null = null;
+		for (const b of blocks) {
+			if (b.getBoundingClientRect().top <= line) best = b;
+			else break;
+		}
+		best ??= blocks[0] ?? null;
+		if (best !== current) {
+			current?.classList.remove('is-current');
+			best?.classList.add('is-current');
+			current = best;
+		}
+		let chapter = '';
+		for (const b of blocks) {
+			if (b.getBoundingClientRect().top > line) break;
+			if (b.tagName === 'H2' && b.id) chapter = b.id;
+		}
+		document.querySelectorAll<HTMLElement>('[data-chapter]').forEach((a) => {
+			if (a.dataset.chapter === chapter) a.setAttribute('aria-current', 'true');
+			else a.removeAttribute('aria-current');
+		});
+		const max = sc.scrollHeight - sc.clientHeight;
+		const p = max > 0 ? Math.min(1, sc.scrollTop / max) : 1;
+		fill?.style.setProperty('--p', `${(p * 100).toFixed(1)}%`);
+		if (startLabel) startLabel.textContent = fmt(p * totalSec);
+	}
+
+	let raf = 0;
+	const onScroll = () => {
+		cancelAnimationFrame(raf);
+		raf = requestAnimationFrame(update);
+	};
+	main.addEventListener('scroll', onScroll, { passive: true });
+	addEventListener('scroll', onScroll, { passive: true });
+	addEventListener('resize', onScroll);
+	update();
+
+	// ▶：読む速さに合わせて自動スクロール。ユーザーが操作したら止める
+	let playing = false;
+	let last = 0;
+	let carry = 0;
+	const setPlaying = (v: boolean) => {
+		playing = v;
+		toggles.forEach((b) => b.setAttribute('aria-pressed', String(v)));
+		if (v) {
+			last = performance.now();
+			requestAnimationFrame(step);
+		}
+	};
+	function step(now: number) {
+		if (!playing) return;
+		const sc = scroller();
+		const max = sc.scrollHeight - sc.clientHeight;
+		const speed = max / totalSec; // px / s
+		carry += (speed * (now - last)) / 1000;
+		last = now;
+		const px = Math.floor(carry);
+		if (px > 0) {
+			sc.scrollTop += px;
+			carry -= px;
+		}
+		if (sc.scrollTop >= max - 1) return setPlaying(false);
+		requestAnimationFrame(step);
+	}
+	toggles.forEach((b) => b.addEventListener('click', () => setPlaying(!playing)));
+	// 本文へのホイール・タッチ・キー操作で止める。再生ボタン自身の操作は click 側だけで切り替える
+	const fromToggle = (t: EventTarget | null) => t instanceof Node && toggles.some((b) => b.contains(t));
+	for (const ev of ['wheel', 'touchstart', 'keydown'] as const) {
+		addEventListener(
+			ev,
+			(e) => {
+				// ボタンを押す操作（タップ・Enter・Space）だけ除外し、ホイールや矢印キーでは止める
+				const press = ev === 'touchstart' || (ev === 'keydown' && ['Enter', ' '].includes((e as KeyboardEvent).key));
+				if (press && fromToggle(e.target)) return;
+				if (playing) setPlaying(false);
+			},
+			{ passive: true },
+		);
+	}
+
+	// リンクをコピー
+	const share = document.getElementById('share');
+	share?.addEventListener('click', async () => {
+		const label = share.querySelector<HTMLElement>('[data-label]');
+		try {
+			await navigator.clipboard.writeText(location.href);
+			if (label) label.textContent = 'コピーしました';
+		} catch {
+			if (label) label.textContent = location.href;
+		}
+		setTimeout(() => label && (label.textContent = 'リンクをコピー'), 2000);
+	});
+</script>
+
+<style>
+	.hero {
+		display: flex;
+		align-items: flex-end;
+		gap: 28px;
+		padding: 48px 28px 24px;
+		background: linear-gradient(180deg, #535353 0%, #2a2a2a 70%, var(--panel) 100%);
+	}
+	.hero-cover {
+		position: relative;
+		flex: none;
+		width: 200px;
+		height: 200px;
+		box-shadow: 0 8px 40px rgb(0 0 0 / 0.5);
+	}
+	.hero-cover svg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		color: rgb(255 255 255 / 0.35);
+	}
+	.hero-mark {
+		position: absolute;
+		top: 16px;
+		left: 18px;
+		font-size: 24px;
+		font-weight: 900;
+		line-height: 0.95;
+	}
+	.hero-text {
+		min-width: 0;
+	}
+	.kind {
+		margin: 0;
+		font-size: 14px;
+		font-weight: 600;
+	}
+	.title {
+		margin: 6px 0 10px;
+		font-size: clamp(30px, 4.4vw, 56px);
+		font-weight: 900;
+		line-height: 1.15;
+		letter-spacing: -0.03em;
+	}
+	.show {
+		margin: 0;
+		font-weight: 700;
+	}
+	.show a:hover {
+		text-decoration: underline;
+	}
+	.meta {
+		margin: 4px 0 0;
+		color: var(--muted);
+		font-size: 14px;
+	}
+
+	.actions {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 20px;
+		padding: 20px 28px;
+	}
+	.more {
+		color: var(--muted);
+	}
+	.more:hover {
+		color: var(--fg);
+	}
+	.note-play {
+		left: 380px;
+		top: 32px;
+	}
+
+	.columns {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 300px;
+		gap: 40px;
+		padding: 0 28px 32px;
+	}
+	.transcript {
+		min-width: 0;
+		max-width: 824px;
+		padding-left: 64px;
+	}
+
+	/* 文字起こし：読んでいる段落だけ白く、ほかは少し暗く */
+	.prose {
+		font-size: 17px;
+		line-height: 1.9;
+	}
+	.prose > :global(*) {
+		position: relative;
+		margin: 0 0 18px;
+		color: var(--muted);
+		transition: color 0.25s;
+	}
+	.prose > :global(.is-current) {
+		color: var(--fg);
+	}
+	.prose > :global(p.is-current) {
+		font-weight: 500;
+	}
+	.prose > :global([data-ts])::before {
+		content: attr(data-ts);
+		position: absolute;
+		left: -64px;
+		top: 0.35em;
+		width: 48px;
+		color: var(--dim);
+		font: 12px var(--font-mono);
+		text-align: right;
+	}
+	.prose > :global(.is-current)::before {
+		color: var(--accent);
+	}
+	.prose > :global(pre)::before,
+	.prose > :global(blockquote)::before {
+		display: none;
+	}
+	.prose :global(h2) {
+		margin-top: 32px;
+		font-size: 22px;
+		line-height: 1.4;
+		scroll-margin-top: 24px;
+	}
+	.prose :global(a) {
+		color: var(--fg);
+		text-decoration: underline;
+		text-decoration-color: rgb(255 255 255 / 0.4);
+		text-underline-offset: 3px;
+	}
+	.prose :global(a:hover) {
+		text-decoration-color: var(--fg);
+	}
+	.prose :global(blockquote) {
+		padding: 10px 16px;
+		border-left: 3px solid var(--line);
+		border-radius: 4px;
+		background: var(--panel-2);
+		font-size: 15px;
+	}
+	.prose :global(blockquote p) {
+		margin: 0;
+	}
+	.prose :global(pre) {
+		padding: 16px 18px;
+		overflow-x: auto;
+		border-radius: 8px;
+		background: #1a1a1a !important;
+		font-size: 14px;
+		line-height: 1.7;
+	}
+	.prose :global(code) {
+		font-family: var(--font-mono);
+	}
+	.prose :global(:not(pre) > code) {
+		padding: 2px 6px;
+		border-radius: 4px;
+		background: var(--hover);
+		font-size: 0.88em;
+	}
+	.prose :global(.katex-display) {
+		margin: 8px 0;
+		overflow-x: auto;
+		color: var(--fg);
+		font-size: 1.25em;
+	}
+	.prose :global(ul),
+	.prose :global(ol) {
+		padding-left: 1.3em;
+	}
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		color: var(--dim);
+		font-size: 13px;
+	}
+
+	.chapters {
+		position: relative;
+		align-self: start;
+		position: sticky;
+		top: 16px;
+	}
+	.ch-list {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.ch {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 10px 12px;
+		border-radius: 6px;
+		transition: background-color 0.12s;
+	}
+	.ch:hover {
+		background: var(--hover);
+	}
+	.ch[aria-current='true'] {
+		background: var(--hover);
+	}
+	.ch[aria-current='true'] .ch-title,
+	.ch[aria-current='true'] .ch-num {
+		color: var(--accent);
+	}
+	.ch-num {
+		width: 14px;
+		color: var(--muted);
+	}
+	.ch-text {
+		display: flex;
+		flex-direction: column;
+		line-height: 1.35;
+	}
+	.ch-title {
+		font-weight: 600;
+	}
+	.ch-time {
+		color: var(--muted);
+		font-size: 12px;
+	}
+	.note-now {
+		position: relative;
+		display: none;
+		margin-top: 20px;
+		margin-left: 8px;
+	}
+
+	.pager {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 12px;
+		padding: 8px 28px 48px;
+	}
+	.pg {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 16px;
+		border-radius: var(--radius);
+		background: var(--panel-2);
+		transition: background-color 0.12s;
+	}
+	.pg:hover {
+		background: var(--hover);
+	}
+	.pg.next {
+		align-items: flex-end;
+		text-align: right;
+	}
+	.pg-k {
+		color: var(--muted);
+		font-size: 12px;
+	}
+	.pg-t {
+		font-weight: 700;
+	}
+
+	@media (min-width: 1280px) {
+		.note-now {
+			display: block;
+		}
+	}
+	@media (max-width: 1279px) {
+		.columns {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.chapters {
+			position: static;
+			order: -1;
+		}
+	}
+	@media (max-width: 1023px) {
+		.hero {
+			flex-direction: column;
+			align-items: flex-start;
+			padding: 28px 20px 20px;
+		}
+		.hero-cover {
+			width: 120px;
+			height: 120px;
+		}
+		.hero-mark {
+			font-size: 16px;
+		}
+		.actions,
+		.columns,
+		.pager {
+			padding-inline: 20px;
+		}
+		.prose > :global([data-ts])::before {
+			display: none;
+		}
+		.transcript {
+			padding-left: 0;
+		}
+		.pager {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>
