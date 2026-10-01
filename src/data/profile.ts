@@ -12,6 +12,7 @@ export const profile = {
 	nameJa: '熊崎 亘平',
 	handle: 'CoffeeKumazaki',
 	penName: 'Coffee Kuma',
+	degree: 'Ph.D.',
 	initials: 'KK',
 	location: 'Tokyo, Japan',
 	timezone: 'Asia/Tokyo',
