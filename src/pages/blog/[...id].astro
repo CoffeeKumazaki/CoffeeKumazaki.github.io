@@ -272,6 +272,20 @@ const editUrl = `https://github.com/CoffeeKumazaki/CoffeeKumazaki.github.io/blob
 		}
 		setTimeout(() => label && (label.textContent = 'リンクをコピー'), 2000);
 	});
+
+	// 数式はスクロールさせない。本文の幅に収まらない式だけ、収まるまで縮める（最小 6 割）
+	const fitMath = () => {
+		document.querySelectorAll<HTMLElement>('.prose .katex-display').forEach((box) => {
+			const tex = box.querySelector<HTMLElement>(':scope > .katex');
+			if (!tex) return;
+			tex.style.fontSize = '';
+			const ratio = box.clientWidth / tex.scrollWidth;
+			if (ratio < 1) tex.style.fontSize = `${Math.max(0.6, ratio).toFixed(3)}em`;
+		});
+	};
+	fitMath();
+	document.fonts?.ready.then(fitMath);
+	addEventListener('resize', fitMath);
 </script>
 
 <style>
@@ -438,9 +452,11 @@ const editUrl = `https://github.com/CoffeeKumazaki/CoffeeKumazaki.github.io/blob
 		background: var(--hover);
 		font-size: 0.88em;
 	}
+	/* 数式の枠はスクロールさせない（overflow-x: auto だと分数などの数 px のはみ出しで縦スクロールが出る）。
+	   幅に収まらない式はスクリプトで縮める */
 	.prose :global(.katex-display) {
 		margin: 8px 0;
-		overflow-x: auto;
+		overflow: visible;
 		color: var(--fg);
 		font-size: 1.25em;
 	}
