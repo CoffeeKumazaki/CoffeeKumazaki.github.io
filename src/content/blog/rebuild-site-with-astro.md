@@ -3,7 +3,7 @@ title: 個人サイトを Astro で作り直す
 description: 2021年から放置していた素の HTML サイトを、ブログの書ける構成に移行したメモ。
 date: 2026-10-01
 tags: [web, astro]
-category: prototypes
+draft: true
 ---
 
 > これはデザイン確認用のサンプル記事です。公開前に書き換えてください。

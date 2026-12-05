@@ -2,7 +2,6 @@
 import { getCollection, render } from 'astro:content';
 import Shell from '../../layouts/Shell.astro';
 import Icon from '../../components/Icon.astro';
-import HandText from '../../components/HandText.astro';
 import { profile, categories } from '../../data/profile';
 import { readingMinutes, formatDate } from '../../lib/posts';
 
@@ -69,12 +68,6 @@ const editUrl = `https://github.com/CoffeeKumazaki/CoffeeKumazaki.github.io/blob
 		<a class="more" href={editUrl} rel="noopener" aria-label="GitHub で編集">
 			<Icon name="pencil" size={20} />
 		</a>
-		<span class="hand-note note-play" aria-hidden="true">
-			<HandText text="再生ボタンで 読む速さに合わせてスクロール" />
-			<svg width="290" height="70" style="left:-296px;top:-44px">
-				<path d="M288 54 Q170 -44 12 50 M12 50 L15 39 M12 50 L23 49" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
-			</svg>
-		</span>
 	</div>
 
 	<div class="columns">
@@ -113,11 +106,6 @@ const editUrl = `https://github.com/CoffeeKumazaki/CoffeeKumazaki.github.io/blob
 					))
 				}
 			</ol>
-			<span class="hand-note note-now" aria-hidden="true">
-				<HandText text="いま読んでいる段落は" />
-				<br />
-				<HandText text="白く光る" />
-			</span>
 		</aside>
 	</div>
 
@@ -359,11 +347,6 @@ const editUrl = `https://github.com/CoffeeKumazaki/CoffeeKumazaki.github.io/blob
 	.more:hover {
 		color: var(--fg);
 	}
-	.note-play {
-		left: 380px;
-		top: 32px;
-	}
-
 	.columns {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 300px;
@@ -517,13 +500,6 @@ const editUrl = `https://github.com/CoffeeKumazaki/CoffeeKumazaki.github.io/blob
 		color: var(--muted);
 		font-size: 12px;
 	}
-	.note-now {
-		position: relative;
-		display: none;
-		margin-top: 20px;
-		margin-left: 8px;
-	}
-
 	.pager {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -554,11 +530,6 @@ const editUrl = `https://github.com/CoffeeKumazaki/CoffeeKumazaki.github.io/blob
 		font-weight: 700;
 	}
 
-	@media (min-width: 1280px) {
-		.note-now {
-			display: block;
-		}
-	}
 	@media (max-width: 1279px) {
 		.columns {
 			grid-template-columns: minmax(0, 1fr);

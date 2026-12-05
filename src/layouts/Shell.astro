@@ -3,7 +3,7 @@
 // 再生バーのボタンの役割は各ページのスクリプトが決める（#player-toggle を使う）。
 import '../styles/global.css';
 import Icon from '../components/Icon.astro';
-import { site, profile, categories } from '../data/profile';
+import { site, profile, categories, research } from '../data/profile';
 
 interface Props {
 	title?: string;
@@ -19,6 +19,7 @@ const hasSide = Astro.slots.has('side');
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const href = (p: string) => `${base}${p}`;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? site.url).href;
+const ogImage = new URL(href('/og.png'), Astro.site ?? site.url).href;
 ---
 
 <!doctype html>
@@ -33,13 +34,21 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? site.url).href;
 		<meta property="og:description" content={description} />
 		<meta property="og:type" content={active === 'blog' && title ? 'article' : 'website'} />
 		<meta property="og:url" content={canonical} />
+		<meta property="og:site_name" content={site.title} />
+		<meta property="og:locale" content="ja_JP" />
+		<meta property="og:image" content={ogImage} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<link rel="alternate" type="application/rss+xml" title={`Field Notes — ${site.title}`} href={href('/rss.xml')} />
+		<link rel="sitemap" href={href('/sitemap-index.xml')} />
 		<meta name="generator" content={Astro.generator} />
 		<link rel="icon" href={href('/favicon.ico')} />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
 			rel="stylesheet"
-			href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@500&display=swap"
+			href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&family=Noto+Sans+JP:wght@400;700;900&family=JetBrains+Mono:wght@400;500&display=swap"
 		/>
 		{math && <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.css" />}
 		<title>{pageTitle}</title>
@@ -77,7 +86,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? site.url).href;
 								<li>
 									<a
 										class="lib-item"
-										href={href(`/blog/?category=${p.key}`)}
+										href={href(`/playlist/${p.key}/`)}
 										aria-current={active === `category:${p.key}` ? 'page' : undefined}
 									>
 										<span class:list={['cover lib-cover', `v${(i % 3) + 2}`]}>
@@ -96,7 +105,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? site.url).href;
 								<span class="cover lib-cover v4"><Icon name="github" size={20} /></span>
 								<span class="lib-text">
 									<span class="lib-name">Repositories</span>
-									<span class="lib-sub">GitHub · 37 repos</span>
+									<span class="lib-sub">GitHub · {profile.repos} repos</span>
 								</span>
 							</a>
 						</li>
@@ -109,7 +118,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? site.url).href;
 								<span class="cover lib-cover"><Icon name="graduation-cap" size={20} /></span>
 								<span class="lib-text">
 									<span class="lib-name">Papers</span>
-									<span class="lib-sub">Google Scholar · 9 papers</span>
+									<span class="lib-sub">Google Scholar · {research.publications} papers</span>
 								</span>
 							</a>
 						</li>

@@ -2,6 +2,7 @@
 import Shell from '../../layouts/Shell.astro';
 import Icon from '../../components/Icon.astro';
 import TrackList from '../../components/TrackList.astro';
+import WorkCover from '../../components/WorkCover.astro';
 import { profile, apps, algorithms, prototypes } from '../../data/profile';
 
 const total = apps.length + algorithms.length + prototypes.length;
@@ -51,7 +52,7 @@ const sections = [
 						<li>
 							<Tag class="card" href={a.href} rel={a.href ? 'noopener' : undefined}>
 								<span class:list={['cover card-cover', coverVariant[i % 4]]}>
-									<Icon name={a.icon} size={40} />
+									{a.art ? <WorkCover art={a.art} /> : <Icon name={a.icon} size={40} />}
 								</span>
 								<span class="card-title">{a.name}</span>
 								<span class="card-desc">{a.description}</span>
@@ -76,7 +77,7 @@ const sections = [
 					<li>
 						<a class="card" href={p.href} rel="noopener">
 							<span class:list={['cover card-cover', coverVariant[(i + 2) % 4]]}>
-								<Icon name="flask-conical" size={36} />
+								{p.art ? <WorkCover art={p.art} /> : <Icon name="flask-conical" size={36} />}
 							</span>
 							<span class="card-title mono">{p.name}</span>
 							<span class="card-desc">{p.description ?? 'GitHub'}</span>

@@ -1,12 +1,15 @@
 ---
 // Spotify の「ディスコグラフィ」風のカード並び（経歴・代表作などに使う）。
 import Icon from './Icon.astro';
+import WorkCover from './WorkCover.astro';
+import type { CoverArt } from '../data/profile';
 
 export interface Album {
 	title: string;
 	meta: string;
 	note?: string;
 	icon: string;
+	art?: CoverArt;
 	href?: string;
 	mono?: boolean;
 	highlight?: boolean;
@@ -30,7 +33,7 @@ const coverVariant = ['', 'v2', 'v3', 'v4'];
 				<li>
 					<Tag class:list={['album', { highlight: d.highlight }]} href={d.href} rel={d.href ? 'noopener' : undefined}>
 						<span class:list={['cover album-cover', coverVariant[i % 4]]}>
-							<Icon name={d.icon} size={40} />
+							{d.art ? <WorkCover art={d.art} /> : <Icon name={d.icon} size={40} />}
 						</span>
 						<span class:list={['album-title', { mono: d.mono }]}>{d.title}</span>
 						<span class="album-meta">{d.meta}</span>

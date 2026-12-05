@@ -9,8 +9,8 @@ const blog = defineCollection({
 		description: z.string(),
 		date: z.coerce.date(),
 		tags: z.array(z.string()).default([]),
-		// 分類（ライブラリのプレイリストで絞り込む）
-		category: z.enum(['universe', 'apps', 'algorithms', 'prototypes']).optional(),
+		// 分類（ライブラリのプレイリスト。profile.ts の categories と同じキー）
+		category: z.enum(['ai', 'education', 'algorithms']).optional(),
 		draft: z.boolean().default(false),
 	}),
 });

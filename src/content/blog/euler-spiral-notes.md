@@ -4,6 +4,7 @@ description: 曲率が弧長に比例して変化する Euler spiral を、C++ �
 date: 2026-04-21
 tags: [autonomous-driving, cpp, math]
 category: algorithms
+draft: true
 ---
 
 > これはデザイン確認用のサンプル記事です。公開前に書き換えてください。

@@ -1,0 +1,358 @@
+---
+// 作品カードのジャケット絵。作品ごとに中身を表す線画を SVG で描く（座標はビルド時に計算）。
+// 線の太さは表示サイズによらず一定（vector-effect）なので、40px のサムネイルでも潰れない。
+import type { CoverArt } from '../data/profile';
+
+interface Props {
+	art: CoverArt;
+}
+
+const { art } = Astro.props;
+
+const f = (n: number) => +n.toFixed(1);
+type P = [number, number];
+const line = (ps: P[]) => `M${ps.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}`;
+
+function mulberry32(s: number) {
+	return () => {
+		s |= 0;
+		s = (s + 0x6d2b79f5) | 0;
+		let t = Math.imul(s ^ (s >>> 15), 1 | s);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+// ---- 化学ソリティア：元素カードを扇に広げる（H₂O） ----
+const cards = [
+	{ el: 'H', n: 1, a: -14, dx: -17 },
+	{ el: 'H', n: 1, a: 14, dx: 17 },
+	{ el: 'O', n: 8, a: 0, dx: 0 },
+];
+
+// ---- カルマンフィルタ：ばらつく観測点と、なめらかな推定値・誤差楕円 ----
+const truth = (x: number) => 52 - 20 * Math.sin(((x - 12) / 76) * Math.PI * 1.6);
+const kalman = (() => {
+	const rand = mulberry32(53);
+	const est = line(Array.from({ length: 39 }, (_, i) => [12 + i * 2, truth(12 + i * 2)] as P));
+	const obs = Array.from({ length: 13 }, (_, i) => {
+		const x = 15 + i * 6;
+		return { x, y: f(truth(x) + (rand() - 0.5) * 18) };
+	});
+	const ellipses = [24, 50, 76].map((x) => {
+		const slope = (truth(x + 1) - truth(x - 1)) / 2;
+		return { x, y: f(truth(x)), a: f((Math.atan(slope) * 180) / Math.PI) };
+	});
+	return { est, obs, ellipses };
+})();
+
+// ---- クロソイド：曲率が弧長に比例する Euler spiral（両側に巻く） ----
+const clothoid = (() => {
+	const pts: P[] = [];
+	let x = 0;
+	let y = 0;
+	const ds = 0.01;
+	const half: P[] = [];
+	for (let s = 0; s <= 4.2; s += ds) {
+		half.push([x, y]);
+		x += Math.cos((s * s) / 2) * ds;
+		y += Math.sin((s * s) / 2) * ds;
+	}
+	for (let i = half.length - 1; i > 0; i--) pts.push([-half[i][0], -half[i][1]]);
+	pts.push(...half);
+	const k = 34;
+	return line(pts.filter((_, i) => i % 3 === 0).map(([px, py]) => [50 + px * k, 50 - py * k]));
+})();
+
+// ---- 適応制御：矩形の目標値に、回を追うごとに上手く追従していく応答 ----
+const adaptive = (() => {
+	const lo = 66;
+	const hi = 34;
+	const T = 19;
+	const ref: P[] = [];
+	const res: P[] = [];
+	const alphas = [0.07, 0.14, 0.3, 0.7];
+	let prev = lo;
+	for (let k = 0; k < 4; k++) {
+		const next = k % 2 === 0 ? hi : lo;
+		const x0 = 12 + k * T;
+		ref.push([x0, prev], [x0, next], [x0 + T, next]);
+		for (let t = 0; t <= T; t += 0.5) {
+			const y = next - (next - prev) * Math.exp(-alphas[k] * t) * Math.cos(0.5 * t);
+			res.push([x0 + t, y]);
+		}
+		prev = next;
+	}
+	return { ref: line(ref), res: line(res) };
+})();
+
+// ---- A*：障害物を避けてゴールへ向かう経路 ----
+const astar = (() => {
+	const n = 8;
+	const c = 9;
+	const o = 14;
+	const at = (i: number) => o + i * c;
+	const walls: P[] = [
+		...[2, 3, 4, 5, 6, 7].map((r) => [3, r] as P),
+		...[0, 1, 2, 3, 4].map((r) => [5, r] as P),
+	];
+	const path: P[] = [
+		[0, 7], [1, 6], [2, 5], [2, 4], [2, 3], [2, 2], [3, 1], [4, 2],
+		[4, 3], [4, 4], [4, 5], [5, 5], [6, 4], [6, 3], [6, 2], [7, 1], [7, 0],
+	];
+	const seen: P[] = [
+		[0, 6], [1, 7], [1, 5], [1, 4], [1, 3], [1, 2], [2, 1], [2, 6], [3, 0],
+		[4, 1], [4, 0], [4, 6], [5, 6], [6, 5], [6, 6], [7, 4], [7, 3], [7, 2], [6, 1],
+	];
+	let grid = '';
+	for (let i = 0; i <= n; i++) grid += `M${at(i)} ${o}V${at(n)}M${o} ${at(i)}H${at(n)}`;
+	return {
+		c,
+		at,
+		grid,
+		walls,
+		seen,
+		path: line(path.map(([x, y]) => [at(x) + c / 2, at(y) + c / 2])),
+		start: [at(0) + c / 2, at(7) + c / 2] as P,
+		goal: [at(7) + c / 2, at(0) + c / 2] as P,
+	};
+})();
+
+// ---- 世界遺産ビューワ：経緯線の地球とピン ----
+const atlas = (() => {
+	const R = 32;
+	const tilt = 0.38;
+	const parallels = [-50, -25, 0, 25, 50].map((deg) => {
+		const p = (deg * Math.PI) / 180;
+		return { cy: f(50 - R * Math.sin(p) * Math.cos(tilt)), rx: f(R * Math.cos(p)), ry: f(R * Math.cos(p) * Math.sin(tilt)) };
+	});
+	const meridians = [30, 60, 90].map((deg) => f(R * Math.sin((deg * Math.PI) / 180)));
+	const pins: P[] = [
+		[40, 38],
+		[63, 50],
+		[47, 63],
+	];
+	return { R, parallels, meridians, pins };
+})();
+
+// ---- Minecraft のワールド：アイソメトリックのブロックの地形 ----
+const voxel = (() => {
+	const u = 11;
+	const K = 0.866 * u;
+	const H = 0.5 * u;
+	const iso = (x: number, y: number, z: number): P => [50 + (x - y) * K, 56 + (x + y) * H - z * u];
+	const heights = [
+		[3, 2, 2],
+		[2, 2, 1],
+		[2, 1, 1],
+	];
+	const faces: { cls: string; d: string }[] = [];
+	const quad = (ps: P[]) => `${line(ps)}Z`;
+	for (let s = 0; s <= 4; s++) {
+		for (let x = 0; x < 3; x++) {
+			const y = s - x;
+			if (y < 0 || y > 2) continue;
+			for (let z = 0; z < heights[y][x]; z++) {
+				const [x0, x1, y0, y1, z0, z1] = [x - 1.5, x - 0.5, y - 1.5, y - 0.5, z, z + 1];
+				faces.push({ cls: 'f3', d: quad([iso(x0, y1, z1), iso(x1, y1, z1), iso(x1, y1, z0), iso(x0, y1, z0)]) });
+				faces.push({ cls: 'f2', d: quad([iso(x1, y0, z1), iso(x1, y1, z1), iso(x1, y1, z0), iso(x1, y0, z0)]) });
+				faces.push({ cls: z === heights[y][x] - 1 ? 'f1' : 'f2', d: quad([iso(x0, y0, z1), iso(x1, y0, z1), iso(x1, y1, z1), iso(x0, y1, z1)]) });
+			}
+		}
+	}
+	return faces;
+})();
+
+// ---- スキンエディタ：8×8 の顔のドット絵 ----
+const skin = (() => {
+	const rows = ['22222222', '22222222', '24444442', '44444444', '40144104', '44433444', '44344344', '44333344'];
+	const tone = ['#e6e6e6', '#1c1c1c', '#333333', '#555555', '#8a8a8a'];
+	const c = 7.5;
+	const o = 20;
+	const px = rows.flatMap((r, y) => [...r].map((v, x) => ({ x: o + x * c, y: o + y * c, fill: tone[Number(v)] })));
+	let grid = '';
+	for (let i = 0; i <= 8; i++) grid += `M${f(o + i * c)} ${o}V${o + 8 * c}M${o} ${f(o + i * c)}H${o + 8 * c}`;
+	return { c, px, grid };
+})();
+
+// ---- グラフエディタ：ノードとエッジ ----
+const graph = (() => {
+	const nodes: P[] = [
+		[24, 28], [52, 20], [78, 32], [36, 50], [64, 52], [20, 72], [48, 78], [80, 70],
+	];
+	const edges = [
+		[0, 1], [1, 2], [0, 3], [1, 3], [1, 4], [2, 4], [3, 4], [3, 5], [3, 6], [4, 6], [4, 7], [6, 7], [5, 6],
+	];
+	return {
+		nodes,
+		edges: edges.map(([a, b]) => line([nodes[a], nodes[b]])).join(''),
+		active: new Set([1, 3, 6]),
+	};
+})();
+---
+
+<svg class="art" viewBox="0 0 100 100" aria-hidden="true">
+	{
+		art === 'solitaire' &&
+			cards.map((card) => (
+				<g transform={`translate(${card.dx} 0) rotate(${card.a} 50 74)`}>
+					<rect class="f1 ln" x="34" y="26" width="32" height="46" rx="3" />
+					<text class="t-num" x="37.5" y="33.5">{card.n}</text>
+					<text class="t-el" x="50" y="55" text-anchor="middle">{card.el}</text>
+					<path class="th" d="M39 64H61" />
+				</g>
+			))
+	}
+
+	{
+		art === 'kalman' && (
+			<>
+				<path class="th" d="M12 82H88M12 18V82" />
+				{kalman.ellipses.map((e) => (
+					<ellipse class="th" cx={e.x} cy={e.y} rx="9" ry="4.5" transform={`rotate(${e.a} ${e.x} ${e.y})`} />
+				))}
+				<path class="ln" d={kalman.est} />
+				{kalman.obs.map((o) => (
+					<circle class="dot dim" cx={o.x} cy={o.y} r="1.6" />
+				))}
+			</>
+		)
+	}
+
+	{
+		art === 'clothoid' && (
+			<>
+				<path class="th" d="M10 50H90M50 10V90" />
+				<path class="ln" d={clothoid} />
+				<circle class="dot" cx="50" cy="50" r="2" />
+			</>
+		)
+	}
+
+	{
+		art === 'adaptive' && (
+			<>
+				<path class="th" d="M12 82H88M12 18V82" />
+				<path class="th dash" d={adaptive.ref} />
+				<path class="ln" d={adaptive.res} />
+			</>
+		)
+	}
+
+	{
+		art === 'astar' && (
+			<>
+				{astar.seen.map(([x, y]) => (
+					<rect class="f3" x={astar.at(x)} y={astar.at(y)} width={astar.c} height={astar.c} />
+				))}
+				{astar.walls.map(([x, y]) => (
+					<rect class="f1" x={astar.at(x)} y={astar.at(y)} width={astar.c} height={astar.c} />
+				))}
+				<path class="th" d={astar.grid} />
+				<path class="ln" d={astar.path} />
+				<circle class="f4 ln" cx={astar.start[0]} cy={astar.start[1]} r="2.6" />
+				<circle class="dot" cx={astar.goal[0]} cy={astar.goal[1]} r="2.6" />
+			</>
+		)
+	}
+
+	{
+		art === 'atlas' && (
+			<>
+				<circle class="f4" cx="50" cy="50" r={atlas.R} />
+				{atlas.parallels.map((p) => (
+					<ellipse class="th" cx="50" cy={p.cy} rx={p.rx} ry={p.ry} />
+				))}
+				{atlas.meridians.map((rx) => (
+					<ellipse class="th" cx="50" cy="50" rx={rx} ry={atlas.R} />
+				))}
+				<path class="th" d={`M50 ${50 - atlas.R}V${50 + atlas.R}`} />
+				<circle class="ln" cx="50" cy="50" r={atlas.R} />
+				{atlas.pins.map(([x, y]) => (
+					<>
+						<circle class="th" cx={x} cy={y} r="5" />
+						<circle class="dot" cx={x} cy={y} r="2" />
+					</>
+				))}
+			</>
+		)
+	}
+
+	{art === 'voxel' && voxel.map((face) => <path class:list={['ln', face.cls]} d={face.d} />)}
+
+	{
+		art === 'skin' && (
+			<>
+				{skin.px.map((p) => (
+					<rect x={p.x} y={p.y} width={skin.c} height={skin.c} style={`fill:${p.fill}`} />
+				))}
+				<path class="th" d={skin.grid} />
+				<rect class="ln" x="20" y="20" width="60" height="60" />
+			</>
+		)
+	}
+
+	{
+		art === 'graph' && (
+			<>
+				<path class="th" d={graph.edges} />
+				{graph.nodes.map(([x, y], i) => (
+					<circle class:list={['ln', graph.active.has(i) ? 'dot' : 'f4']} cx={x} cy={y} r="4" />
+				))}
+			</>
+		)
+	}
+</svg>
+
+<style>
+	.art {
+		width: 72%;
+		height: 72%;
+		overflow: visible;
+	}
+	.art :global(*) {
+		fill: none;
+		vector-effect: non-scaling-stroke;
+	}
+	/* 線は CoffeeCover と同じトーン（白の線 + 灰色の面） */
+	.art .ln {
+		stroke: rgb(255 255 255 / 0.88);
+		stroke-width: 1.5px;
+		stroke-linejoin: round;
+		stroke-linecap: round;
+	}
+	.art .th {
+		stroke: rgb(255 255 255 / 0.32);
+		stroke-width: 1px;
+	}
+	.art .dash {
+		stroke: rgb(255 255 255 / 0.55);
+		stroke-dasharray: 3 3;
+	}
+	.art .dot {
+		fill: rgb(255 255 255 / 0.92);
+	}
+	.art .dot.dim {
+		fill: rgb(255 255 255 / 0.6);
+	}
+	.art .f1 {
+		fill: #4a4a4a;
+	}
+	.art .f2 {
+		fill: #333333;
+	}
+	.art .f3 {
+		fill: #282828;
+	}
+	.art .f4 {
+		fill: #1c1c1c;
+	}
+	.art .t-el {
+		fill: #fff;
+		font: 800 15px var(--font-sans);
+	}
+	.art .t-num {
+		fill: rgb(255 255 255 / 0.7);
+		font: 500 5px var(--font-mono);
+	}
+</style>

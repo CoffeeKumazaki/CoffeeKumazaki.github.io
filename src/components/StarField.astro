@@ -1,16 +1,13 @@
 ---
 // インタラクティブな星図（アーティストページのヘッダー画像）。
 // 星の配置はシード付き乱数で固定し、ポインタに合わせて 2 層がずれる（パララックス）。
-import HandText from './HandText.astro';
-
 interface Props {
 	seed?: number;
 	count?: number;
 	caption?: string;
-	note?: string;
 }
 
-const { seed = 20061004, count = 190, caption = 'Fig. 1 — Ursa Major', note = '動かすと星がついてくる' } = Astro.props;
+const { seed = 20061004, count = 190, caption = 'Fig. 1 — Ursa Major' } = Astro.props;
 
 function mulberry32(s: number) {
 	return () => {
@@ -41,7 +38,8 @@ const dipper = [
 	[1107, 250],
 	[1127, 170],
 ] as const;
-const line = [...dipper, dipper[3]].map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
+// 柄の先から柄杓の口まで順に結ぶ（柄杓の上の辺 Dubhe–Megrez は結ばない）
+const line = dipper.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
 let grid = '';
 for (let x = 0; x <= W; x += 60) grid += `M${x} 0V${H}`;
 for (let y = 0; y <= H; y += 60) grid += `M0 ${y}H${W}`;
@@ -74,12 +72,6 @@ for (let y = 0; y <= H; y += 60) grid += `M0 ${y}H${W}`;
 		<text x="14" y={H - 14} class="label">DEC +55°</text>
 	</svg>
 	<span class="caption">{caption}</span>
-	<span class="hand-note sky-note">
-		<HandText text={note} />
-		<svg width="60" height="60" style="left:-58px;top:16px">
-			<path d="M54 4 Q14 4 8 52 M8 52 L3 43 M8 52 L15 45" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
-		</svg>
-	</span>
 </div>
 
 <script>
@@ -154,9 +146,12 @@ for (let y = 0; y <= H; y += 60) grid += `M0 ${y}H${W}`;
 		font-size: 12px;
 		font-variant-numeric: tabular-nums;
 	}
-	.sky-note {
-		right: 24px;
-		top: 22px;
+	/* 狭い画面では本文が下端まで来るので、キャプションは右上に逃がす */
+	@media (max-width: 1023px) {
+		.caption {
+			top: 12px;
+			bottom: auto;
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.star {

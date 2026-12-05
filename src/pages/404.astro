@@ -1,0 +1,94 @@
+---
+// 404：見つからないページ。GitHub Pages は dist/404.html を自動で返す。
+import Shell from '../layouts/Shell.astro';
+import Icon from '../components/Icon.astro';
+import { profile } from '../data/profile';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<Shell
+	title="Not Found"
+	description="お探しのページは見つかりませんでした。"
+	player={{ title: 'Track not available', subtitle: `${profile.name} · 404`, start: '0:00', end: '4:04', label: 'ホームへ戻る' }}
+>
+	<header class="head" data-guide-y>
+		<div class="cover head-cover">
+			<Icon name="disc-3" size={72} />
+		</div>
+		<div class="head-text">
+			<p class="kind">Error · 404</p>
+			<h1 class="title">Not Found</h1>
+			<p class="desc">このトラックは見つかりませんでした。移動したか、まだリリースされていないようです。</p>
+		</div>
+	</header>
+
+	<nav class="links" aria-label="ほかのページへ">
+		<a class="pill-btn" href={`${base}/`}><Icon name="house" size={16} />Home</a>
+		<a class="pill-btn" href={`${base}/work/`}><Icon name="disc-3" size={16} />Work</a>
+		<a class="pill-btn" href={`${base}/blog/`}><Icon name="mic-vocal" size={16} />Blog</a>
+	</nav>
+</Shell>
+
+<script>
+	// 再生バーのボタン：ホームへ戻る
+	document.getElementById('player-toggle')?.addEventListener('click', () => {
+		location.href = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
+	});
+</script>
+
+<style>
+	.head {
+		display: flex;
+		align-items: flex-end;
+		gap: 28px;
+		padding: 56px 28px 24px;
+		background: linear-gradient(180deg, #535353 0%, #2a2a2a 60%, var(--panel) 100%);
+	}
+	.head-cover {
+		flex: none;
+		width: 200px;
+		height: 200px;
+		box-shadow: 0 8px 40px rgb(0 0 0 / 0.5);
+	}
+	.head-text {
+		min-width: 0;
+	}
+	.kind {
+		margin: 0;
+		font-size: 14px;
+		font-weight: 600;
+	}
+	.title {
+		margin: 4px 0 8px;
+		font-size: clamp(48px, 7vw, 96px);
+		font-weight: 900;
+		line-height: 1;
+		letter-spacing: -0.04em;
+	}
+	.desc {
+		margin: 0;
+		color: rgb(255 255 255 / 0.8);
+	}
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		padding: 24px 28px 48px;
+	}
+
+	@media (max-width: 1023px) {
+		.head {
+			flex-direction: column;
+			align-items: flex-start;
+			padding: 32px 20px 20px;
+		}
+		.head-cover {
+			width: 140px;
+			height: 140px;
+		}
+		.links {
+			padding-inline: 20px;
+		}
+	}
+</style>

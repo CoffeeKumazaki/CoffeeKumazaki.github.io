@@ -1,0 +1,254 @@
+---
+// ライブラリのプレイリスト：テーマ（AI / Education / Algorithms）ごとの取り組みをまとめて並べる。
+// 作品・経歴・講演は profile.ts の topics、ブログ記事は frontmatter の category で振り分ける。
+import { getCollection } from 'astro:content';
+import Shell from '../../layouts/Shell.astro';
+import Icon from '../../components/Icon.astro';
+import WorkCover from '../../components/WorkCover.astro';
+import {
+	profile,
+	categories,
+	apps,
+	algorithms,
+	prototypes,
+	discography,
+	appearsOn,
+	type CategoryKey,
+	type CoverArt,
+	type Release,
+} from '../../data/profile';
+import { formatDate } from '../../lib/posts';
+
+export function getStaticPaths() {
+	return categories.map((c) => ({ params: { key: c.key } }));
+}
+
+interface Entry {
+	title: string;
+	kind: string;
+	note?: string;
+	href?: string;
+	icon: string;
+	art?: CoverArt;
+	mono?: boolean;
+}
+
+const key = Astro.params.key as CategoryKey;
+const category = categories.find((c) => c.key === key)!;
+const has = (t?: CategoryKey[]) => t?.includes(key) ?? false;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const fromRelease = (r: Release): Entry => ({
+	title: r.title,
+	kind: `${r.year} · ${r.kind}`,
+	note: r.note,
+	href: r.href,
+	icon: r.icon,
+});
+
+const posts = (await getCollection('blog', ({ data }) => !data.draft && data.category === key)).sort(
+	(a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+);
+
+const entries: Entry[] = [
+	...apps
+		.filter((a) => has(a.topics))
+		.map((a) => ({ title: a.name, kind: 'Learning App', note: a.description, href: a.href, icon: a.icon, art: a.art })),
+	...algorithms.filter((a) => has(a.topics)).map((a) => ({
+		title: a.name,
+		kind: `Algorithm · ${a.lang} · ★ ${a.stars}`,
+		note: a.description,
+		href: a.href,
+		icon: 'sigma',
+		art: a.art,
+		mono: true,
+	})),
+	...prototypes.filter((p) => has(p.topics)).map((p) => ({
+		title: p.name,
+		kind: 'Prototype',
+		note: p.description,
+		href: p.href,
+		icon: 'flask-conical',
+		art: p.art,
+		mono: true,
+	})),
+	...discography.filter((r) => has(r.topics)).map(fromRelease),
+	...appearsOn.filter((r) => has(r.topics)).map(fromRelease),
+	...posts.map((post) => ({
+		title: post.data.title,
+		kind: `${formatDate(post.data.date)} · Blog`,
+		note: post.data.description,
+		href: `${base}/blog/${post.id}/`,
+		icon: 'audio-lines',
+	})),
+];
+const coverVariant = ['', 'v2', 'v3', 'v4'];
+---
+
+<Shell
+	title={category.name}
+	description={`${category.label} — ${profile.name}`}
+	active={`category:${key}`}
+	player={{ title: category.label, subtitle: `${profile.name} · Playlist`, label: '先頭の項目を開く' }}
+>
+	<header class="head" data-guide-y>
+		<div class="cover head-cover v2">
+			<Icon name={category.icon} size={72} />
+		</div>
+		<div class="head-text">
+			<p class="kind">Playlist</p>
+			<h1 class="title">{category.name}</h1>
+			<p class="desc">{category.label}</p>
+			<p class="meta">{profile.name} · {entries.length} items</p>
+		</div>
+	</header>
+
+	{
+		entries.length > 0 ? (
+			<ol class="list">
+				{entries.map((e, i) => {
+					const Tag = e.href ? 'a' : 'div';
+					const external = e.href && !e.href.startsWith(`${base}/`);
+					return (
+						<li>
+							<Tag class="row" href={e.href} rel={external ? 'noopener' : undefined}>
+								<span class="idx mono">{i + 1}</span>
+								<span class:list={['cover row-cover', coverVariant[i % 4]]}>
+									{e.art ? <WorkCover art={e.art} /> : <Icon name={e.icon} size={24} />}
+								</span>
+								<span class="row-text">
+									<span class:list={['row-title', { mono: e.mono }]}>{e.title}</span>
+									<span class="row-kind">{e.kind}</span>
+									{e.note && <span class="row-note">{e.note}</span>}
+								</span>
+							</Tag>
+						</li>
+					);
+				})}
+			</ol>
+		) : (
+			<p class="empty muted">このプレイリストにはまだ何もありません。</p>
+		)
+	}
+</Shell>
+
+<script>
+	// 再生バーのボタン：先頭の項目を開く
+	document.getElementById('player-toggle')?.addEventListener('click', () => {
+		const first = document.querySelector<HTMLAnchorElement>('a.row');
+		if (first) location.href = first.href;
+	});
+</script>
+
+<style>
+	.head {
+		display: flex;
+		align-items: flex-end;
+		gap: 28px;
+		padding: 56px 28px 24px;
+		background: linear-gradient(180deg, #535353 0%, #2a2a2a 60%, var(--panel) 100%);
+	}
+	.head-cover {
+		flex: none;
+		width: 200px;
+		height: 200px;
+		box-shadow: 0 8px 40px rgb(0 0 0 / 0.5);
+	}
+	.head-text {
+		min-width: 0;
+	}
+	.kind {
+		margin: 0;
+		font-size: 14px;
+		font-weight: 600;
+	}
+	.title {
+		margin: 4px 0 8px;
+		font-size: clamp(48px, 7vw, 96px);
+		font-weight: 900;
+		line-height: 1;
+		letter-spacing: -0.04em;
+	}
+	.desc {
+		margin: 0 0 6px;
+		color: rgb(255 255 255 / 0.8);
+	}
+	.meta {
+		margin: 0;
+		color: var(--muted);
+		font-size: 14px;
+	}
+	.list {
+		margin: 0;
+		padding: 16px 16px 48px;
+		list-style: none;
+	}
+	.row {
+		display: grid;
+		grid-template-columns: 28px 64px minmax(0, 1fr);
+		align-items: center;
+		gap: 16px;
+		padding: 12px;
+		border-top: 1px solid var(--line);
+		border-radius: 6px;
+		transition: background-color 0.12s;
+	}
+	a.row:hover {
+		background: var(--panel-2);
+	}
+	.idx {
+		color: var(--muted);
+		text-align: center;
+	}
+	.row-cover {
+		width: 64px;
+		height: 64px;
+	}
+	.row-text {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		min-width: 0;
+	}
+	.row-title {
+		font-size: 17px;
+		font-weight: 700;
+		overflow-wrap: anywhere;
+	}
+	.row-kind {
+		color: var(--dim);
+		font-size: 12px;
+	}
+	.row-note {
+		color: var(--muted);
+		font-size: 14px;
+	}
+	.empty {
+		padding: 24px 28px 48px;
+	}
+
+	@media (max-width: 1023px) {
+		.head {
+			flex-direction: column;
+			align-items: flex-start;
+			padding: 32px 20px 20px;
+		}
+		.head-cover {
+			width: 140px;
+			height: 140px;
+		}
+		.list {
+			padding-inline: 8px;
+		}
+		.row {
+			grid-template-columns: 56px minmax(0, 1fr);
+		}
+		.idx {
+			display: none;
+		}
+		.row-cover {
+			width: 56px;
+			height: 56px;
+		}
+	}
+</style>

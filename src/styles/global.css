@@ -15,7 +15,6 @@
 	--player-h: 72px;
 	--font-sans: 'Figtree', 'Noto Sans JP', system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono', ui-monospace, monospace;
-	--font-hand: 'Caveat', cursive;
 	color-scheme: dark;
 }
 
@@ -168,27 +167,6 @@ svg {
 	color: var(--accent-ink);
 }
 
-/* 手書きメモ（下書き感）。広い画面だけに出す。 */
-.hand-note {
-	position: absolute;
-	display: none;
-	font-family: var(--font-hand);
-	font-size: 22px;
-	line-height: 1.05;
-	color: rgb(255 255 255 / 0.66);
-	white-space: nowrap;
-	pointer-events: none;
-	rotate: -4deg;
-}
-.hand-note svg {
-	position: absolute;
-	overflow: visible;
-}
-@media (min-width: 1280px) {
-	.hand-note {
-		display: block;
-	}
-}
 
 @media (prefers-reduced-motion: reduce) {
 	*,

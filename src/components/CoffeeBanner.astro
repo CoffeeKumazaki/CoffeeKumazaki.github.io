@@ -3,7 +3,6 @@
 // 右側にアイソメトリックのコーヒー（CoffeeCover）を置き、クリックで焙煎 ⇄ 抽出を切り替える。
 // ポインタに合わせて少しずれる（パララックス）。切り替えと再生・停止はページ側のスクリプトが持つ。
 import CoffeeCover from './CoffeeCover.astro';
-import HandText from './HandText.astro';
 import { profile } from '../data/profile';
 
 let grid = '';
@@ -26,12 +25,6 @@ for (let y = 0; y <= 400; y += 60) grid += `M0 ${y}H1200`;
 	</button>
 	<span class="caption" aria-hidden="true">
 		Fig. 2 — {profile.penName} · <span class="t-brew">Brew</span><span class="t-roast">Roast</span>
-	</span>
-	<span class="hand-note bench-note" aria-hidden="true">
-		<HandText text="押すと 煎る ⇔ ドリップ" />
-		<svg width="60" height="50" style="left:-54px;top:14px">
-			<path d="M52 4 Q16 2 8 42 M8 42 L3 33 M8 42 L15 36" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
-		</svg>
 	</span>
 </div>
 
@@ -109,11 +102,6 @@ for (let y = 0; y <= 400; y += 60) grid += `M0 ${y}H1200`;
 	.scene-btn[data-scene='roast'] ~ .caption .t-brew {
 		display: none;
 	}
-	.bench-note {
-		right: 24px;
-		top: 22px;
-	}
-
 	@media (max-width: 1023px) {
 		/* 狭い画面では右上に小さめに置き、文字はその下に来る */
 		.scene-btn {

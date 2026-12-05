@@ -14,7 +14,7 @@ const total = posts.reduce((m, p) => m + readingMinutes(p.body), 0);
 
 <Shell
 	title="Field Notes"
-	description="Field Notes — 宇宙・数学・自動運転についてのメモ。"
+	description="Field Notes — AI、教育、アルゴリズムについてのメモ。"
 	active="blog"
 	player={{ title: 'Field Notes', subtitle: `${profile.name} · Podcast`, start: '0:00', end: `${total}:00`, label: '最新のエピソードを開く' }}
 >
@@ -25,7 +25,7 @@ const total = posts.reduce((m, p) => m + readingMinutes(p.body), 0);
 		<div class="show-text">
 			<p class="kind">Podcast</p>
 			<h1 class="show-title">Field Notes</h1>
-			<p class="show-desc">宇宙・数学・自動運転についてのメモ。理想の数式を、現実の道路で走らせるまで。</p>
+			<p class="show-desc">AI、教育、アルゴリズムについてのメモ。</p>
 			<p class="show-meta">{profile.name} · {posts.length} episodes · {total} min</p>
 		</div>
 	</header>
@@ -68,7 +68,7 @@ const total = posts.reduce((m, p) => m + readingMinutes(p.body), 0);
 			))
 		}
 	</ol>
-	<p class="empty muted" hidden>このプレイリストにはまだエピソードがありません。</p>
+	<p class="empty muted" hidden>まだエピソードがありません。</p>
 </Shell>
 
 <script>
@@ -85,12 +85,6 @@ const total = posts.reduce((m, p) => m + readingMinutes(p.body), 0);
 		});
 		chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.filter === key)));
 		if (empty) empty.hidden = shown > 0;
-		document.querySelectorAll<HTMLAnchorElement>('.lib-item').forEach((a) => {
-			const m = a.getAttribute('href')?.match(/category=(\w+)/);
-			if (!m) return;
-			if (m[1] === key) a.setAttribute('aria-current', 'page');
-			else a.removeAttribute('aria-current');
-		});
 	};
 	const initial = new URLSearchParams(location.search).get('category') ?? '';
 	apply(initial);

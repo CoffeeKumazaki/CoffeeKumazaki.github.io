@@ -1,6 +1,8 @@
 ---
 // Spotify の「人気曲」風のリスト（アルゴリズム実装などに使う）。
 import Icon from './Icon.astro';
+import WorkCover from './WorkCover.astro';
+import type { CoverArt } from '../data/profile';
 
 interface Item {
 	name: string;
@@ -8,6 +10,7 @@ interface Item {
 	href: string;
 	stars?: number;
 	lang?: string;
+	art?: CoverArt;
 }
 
 interface Props {
@@ -29,7 +32,7 @@ const coverVariant = ['', 'v2', 'v3', 'v4'];
 						<Icon name="play" size={14} class="p" />
 					</span>
 					<span class:list={['cover track-cover', coverVariant[i % 4]]}>
-						<Icon name={icon} size={18} />
+						{t.art ? <WorkCover art={t.art} /> : <Icon name={icon} size={18} />}
 					</span>
 					<span class="track-text">
 						<span class="track-name">{t.name}</span>

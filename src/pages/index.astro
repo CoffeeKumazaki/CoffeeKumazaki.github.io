@@ -4,9 +4,8 @@ import Shell from '../layouts/Shell.astro';
 import Icon from '../components/Icon.astro';
 import Dial from '../components/Dial.astro';
 import StarField from '../components/StarField.astro';
-import HandText from '../components/HandText.astro';
 import AlbumGrid, { type Album } from '../components/AlbumGrid.astro';
-import { profile, apps, algorithms, prototypes } from '../data/profile';
+import { profile, apps, algorithms, prototypes, categories } from '../data/profile';
 import { readingMinutes, formatDate } from '../lib/posts';
 
 const posts = (await getCollection('blog', ({ data }) => !data.draft))
@@ -15,24 +14,24 @@ const posts = (await getCollection('blog', ({ data }) => !data.draft))
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const coverVariant = ['', 'v2', 'v3', 'v4'];
 
-// Popular Work：学習アプリ（TODO が埋まったもの）→ アルゴリズム上位 → プロトタイプ
+// Popular Work：学習アプリ → アルゴリズム上位 → プロトタイプ
 const featured: Album[] = [
-	...apps
-		.filter((a) => !a.name.startsWith('TODO'))
-		.map((a) => ({ title: a.name, meta: 'Learning App', note: a.description, icon: a.icon, href: a.href })),
+	...apps.map((a) => ({ title: a.name, meta: 'Learning App', note: a.description, icon: a.icon, art: a.art, href: a.href })),
 	...algorithms.slice(0, 3).map((a) => ({
 		title: a.name,
 		meta: `Algorithm · ${a.lang} · ★ ${a.stars}`,
 		note: a.description,
 		icon: 'sigma',
+		art: a.art,
 		href: a.href,
 		mono: true,
 	})),
-	...prototypes.slice(0, 2).map((p) => ({
+	...prototypes.slice(0, 1).map((p) => ({
 		title: p.name,
 		meta: 'Prototype',
 		note: p.description,
 		icon: 'flask-conical',
+		art: p.art,
 		href: p.href,
 		mono: true,
 	})),
@@ -53,7 +52,7 @@ const featured: Album[] = [
 		<StarField />
 		<p class="verified">
 			<Icon name="badge-check" size={22} class="badge" />
-			<span>Scientist → Engineer</span>
+			<span>Scientist → Software Architect</span>
 		</p>
 		<h1 class="name">{profile.name}</h1>
 		<Dial class="hero-dial" />
@@ -71,41 +70,22 @@ const featured: Album[] = [
 		<a class="more" href="https://github.com/CoffeeKumazaki" rel="noopener" aria-label="GitHub">
 			<Icon name="github" size={22} />
 		</a>
-		<span class="hand-note note-green" aria-hidden="true">
-			<HandText text="緑はここだけ" />
-			<svg width="240" height="70" style="left:-240px;top:-44px">
-				<path d="M232 54 Q140 -40 12 50 M12 50 L15 39 M12 50 L23 49" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-			</svg>
-		</span>
 	</div>
 
-	<section class="block" aria-labelledby="popular" data-guide-y>
-		<div class="head-row">
-			<h2 id="popular" class="section-title">Popular Work</h2>
-			<a class="show-all" href={`${base}/work/`}>Show all</a>
-		</div>
-		<AlbumGrid items={featured} />
-	</section>
-
-	<section class="block last" aria-labelledby="episodes">
-		<div class="head-row">
-			<h2 id="episodes" class="section-title">Blog</h2>
-			<a class="show-all" href={`${base}/blog/`}>Show all</a>
-		</div>
-		<ul class="episodes">
+	<!-- スマホではサイド欄のライブラリが隠れるので、プレイリストの入り口をここに出す -->
+	<section class="block playlists" aria-labelledby="playlists">
+		<h2 id="playlists" class="section-title">Playlists</h2>
+		<ul class="pl-list">
 			{
-				posts.map((post, i) => (
+				categories.map((c, i) => (
 					<li>
-						<a class="episode" href={`${base}/blog/${post.id}/`}>
-							<span class:list={['cover ep-cover', coverVariant[(i + 1) % 4]]}>
-								<Icon name="audio-lines" size={22} />
+						<a class="pl-item" href={`${base}/playlist/${c.key}/`}>
+							<span class:list={['cover pl-cover', coverVariant[(i + 1) % 4]]}>
+								<Icon name={c.icon} size={20} />
 							</span>
-							<span class="ep-text">
-								<span class="ep-title">{post.data.title}</span>
-								<span class="ep-desc">{post.data.description}</span>
-								<span class="ep-meta mono">
-									{formatDate(post.data.date)} · {readingMinutes(post.body)} min read
-								</span>
+							<span class="pl-text">
+								<span class="pl-name">{c.name}</span>
+								<span class="pl-sub">{c.label}</span>
 							</span>
 						</a>
 					</li>
@@ -113,6 +93,43 @@ const featured: Album[] = [
 			}
 		</ul>
 	</section>
+
+	<section class:list={['block', { last: posts.length === 0 }]} aria-labelledby="popular" data-guide-y>
+		<div class="head-row">
+			<h2 id="popular" class="section-title">Popular Work</h2>
+			<a class="show-all" href={`${base}/work/`}>Show all</a>
+		</div>
+		<AlbumGrid items={featured} />
+	</section>
+
+	{
+		posts.length > 0 && (
+			<section class="block last" aria-labelledby="episodes">
+				<div class="head-row">
+					<h2 id="episodes" class="section-title">Blog</h2>
+					<a class="show-all" href={`${base}/blog/`}>Show all</a>
+				</div>
+				<ul class="episodes">
+					{posts.map((post, i) => (
+						<li>
+							<a class="episode" href={`${base}/blog/${post.id}/`}>
+								<span class:list={['cover ep-cover', coverVariant[(i + 1) % 4]]}>
+									<Icon name="audio-lines" size={22} />
+								</span>
+								<span class="ep-text">
+									<span class="ep-title">{post.data.title}</span>
+									<span class="ep-desc">{post.data.description}</span>
+									<span class="ep-meta mono">
+										{formatDate(post.data.date)} · {readingMinutes(post.body)} min read
+									</span>
+								</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			</section>
+		)
+	}
 </Shell>
 
 <script>
@@ -209,11 +226,6 @@ const featured: Album[] = [
 	.more:hover {
 		color: var(--fg);
 	}
-	.note-green {
-		left: 320px;
-		top: 32px;
-	}
-
 	.block {
 		padding: 16px 28px 24px;
 	}
@@ -276,7 +288,45 @@ const featured: Album[] = [
 		font-size: 12px;
 	}
 
+	/* プレイリストの入り口はスマホだけ（PC はサイド欄にある） */
+	.playlists {
+		display: none;
+	}
+	.pl-list {
+		display: flex;
+		flex-direction: column;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.pl-item {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 8px 0;
+	}
+	.pl-cover {
+		flex: none;
+		width: 48px;
+		height: 48px;
+	}
+	.pl-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.pl-name {
+		font-weight: 700;
+	}
+	.pl-sub {
+		color: var(--muted);
+		font-size: 13px;
+	}
+
 	@media (max-width: 1023px) {
+		.playlists {
+			display: block;
+		}
 		.hero {
 			min-height: 360px;
 			padding: 48px 20px 20px;
