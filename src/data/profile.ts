@@ -50,19 +50,15 @@ export const dialPairs: [string, string][] = [
 // 作品・講演・参加プロジェクトは topics で、ブログ記事は frontmatter の category で振り分ける。
 export type CategoryKey = 'ai' | 'education' | 'algorithms';
 
+// label は名前の言い換えではなく、そのテーマで何をしているかを書く。
 export const categories: { key: CategoryKey; name: string; label: string; icon: string }[] = [
-	{ key: 'ai', name: 'AI', label: 'AIへの取り組み', icon: 'sparkles' },
-	{ key: 'education', name: 'Education', label: '教育への取り組み', icon: 'school' },
-	{ key: 'algorithms', name: 'Algorithms', label: 'アルゴリズムを使った取り組み', icon: 'sigma' },
+	{ key: 'ai', name: 'AI', label: 'AI プロダクトの設計・開発と、現場への導入支援', icon: 'sparkles' },
+	{ key: 'education', name: 'Education', label: '楽しく科学を学ぶ STEM 教室の運営と教材開発', icon: 'school' },
+	{ key: 'algorithms', name: 'Algorithms', label: 'ルート最適化や制御などの数理アルゴリズムの実装', icon: 'sigma' },
 ];
 
-// 自己紹介の 3 本柱。名前とアイコンはライブラリのプレイリストに合わせ、説明は中身を書く。
-const pillarNotes: Record<CategoryKey, string> = {
-	ai: 'AI プロダクトの設計・開発と、現場への導入支援',
-	education: '楽しく科学を学ぶ STEM 教室の運営と教材開発',
-	algorithms: 'ルート最適化や制御などの数理アルゴリズムの実装',
-};
-export const pillars = categories.map(({ key, name, icon }) => ({ name, label: pillarNotes[key], icon }));
+// 自己紹介の 3 本柱（ライブラリのプレイリストと同じ）
+export const pillars = categories.map(({ name, label, icon }) => ({ name, label, icon }));
 
 export const socials = [
 	{ label: 'GitHub', href: 'https://github.com/CoffeeKumazaki', icon: 'github' },
