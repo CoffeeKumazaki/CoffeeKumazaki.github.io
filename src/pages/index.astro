@@ -18,22 +18,20 @@ const coverVariant = ['', 'v2', 'v3', 'v4'];
 const featured: Album[] = [
 	...apps.map((a) => ({ title: a.name, meta: 'Learning App', note: a.description, icon: a.icon, art: a.art, href: a.href })),
 	...algorithms.slice(0, 3).map((a) => ({
-		title: a.name,
+		title: a.title,
 		meta: `Algorithm · ${a.lang} · ★ ${a.stars}`,
 		note: a.description,
 		icon: 'sigma',
 		art: a.art,
 		href: a.href,
-		mono: true,
 	})),
 	...prototypes.slice(0, 1).map((p) => ({
-		title: p.name,
+		title: p.title,
 		meta: 'Prototype',
 		note: p.description,
 		icon: 'flask-conical',
 		art: p.art,
 		href: p.href,
-		mono: true,
 	})),
 ];
 ---

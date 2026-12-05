@@ -89,8 +89,10 @@ export const apps: { name: string; description: string; href?: string; icon: str
 ];
 
 // 「Algorithms」= 代表的なアルゴリズム実装。stars は 2026-10 時点の GitHub の値。
+// title の \u200b（ゼロ幅スペース）は、狭いカードで語の切れ目だけで折り返すための目印。
 export const algorithms: {
-	name: string;
+	name: string; // リポジトリ名
+	title: string; // 表示名
 	description: string;
 	href: string;
 	stars: number;
@@ -100,6 +102,7 @@ export const algorithms: {
 }[] = [
 	{
 		name: 'kalman_filters',
+		title: 'カルマン\u200bフィルタ',
 		description: 'Eigen を使った KF / EKF / UKF の C++ 実装',
 		href: 'https://github.com/CoffeeKumazaki/kalman_filters',
 		stars: 54,
@@ -109,7 +112,8 @@ export const algorithms: {
 	},
 	{
 		name: 'euler_spiral',
-		description: 'クロソイド（Euler spiral）の C++ 実装',
+		title: 'クロソイド曲線',
+		description: '曲率が弧長に比例して変わる緩和曲線（Euler spiral）の C++ 実装',
 		href: 'https://github.com/CoffeeKumazaki/euler_spiral',
 		stars: 33,
 		lang: 'C++',
@@ -118,7 +122,8 @@ export const algorithms: {
 	},
 	{
 		name: 'adaptive_control',
-		description: '適応制御の C++ 実装',
+		title: '適応制御',
+		description: 'モデル規範型適応制御（MRAC）の C++ 実装',
 		href: 'https://github.com/CoffeeKumazaki/adaptive_control',
 		stars: 11,
 		lang: 'C++',
@@ -127,7 +132,8 @@ export const algorithms: {
 	},
 	{
 		name: 'astar',
-		description: 'A* 探索の C++ 実装',
+		title: 'A* 経路探索',
+		description: 'GUI デモ付きの C++ 実装',
 		href: 'https://github.com/CoffeeKumazaki/astar',
 		stars: 1,
 		lang: 'C++',
@@ -137,16 +143,18 @@ export const algorithms: {
 ];
 
 // 「Prototypes」= 最近のプロトタイプ（GitHub のリポジトリ）。
-export const prototypes: { name: string; description?: string; href: string; art?: CoverArt; topics?: CategoryKey[] }[] = [
+// title の \u200b（ゼロ幅スペース）は、狭いカードで語の切れ目だけで折り返すための目印。
+export const prototypes: { name: string; title: string; description?: string; href: string; art?: CoverArt; topics?: CategoryKey[] }[] = [
 	{
 		name: 'world_heritage_atlas',
+		title: '世界遺産\u200bアトラス',
 		description: '世界遺産ビューワ（開発中）',
 		href: 'https://github.com/CoffeeKumazaki/world_heritage_atlas',
 		art: 'atlas',
 	},
-	{ name: 'mcworld_creator', description: '標高データ・OpenStreetMap・PLATEAU から Minecraft のワールドをつくる', href: 'https://github.com/CoffeeKumazaki/mcworld_creator', art: 'voxel' },
-	{ name: 'minecraft_skin_editor', description: '展開図に塗ると 3D モデルにすぐ反映される Minecraft のスキンエディタ', href: 'https://github.com/CoffeeKumazaki/minecraft_skin_editor', art: 'skin' },
-	{ name: 'graphDataEditor', description: '画像を下敷きにノードとエッジを描くグラフデータエディタ', href: 'https://github.com/CoffeeKumazaki/graphDataEditor', art: 'graph' },
+	{ name: 'mcworld_creator', title: 'Minecraft 地形\u200bジェネレータ', description: '標高データ・OpenStreetMap・PLATEAU から Minecraft のワールドをつくる', href: 'https://github.com/CoffeeKumazaki/mcworld_creator', art: 'voxel' },
+	{ name: 'minecraft_skin_editor', title: 'Minecraft スキン\u200bエディタ', description: '展開図に塗ると 3D モデルにすぐ反映される Web エディタ', href: 'https://github.com/CoffeeKumazaki/minecraft_skin_editor', art: 'skin' },
+	{ name: 'graphDataEditor', title: 'グラフデータ\u200bエディタ', description: '画像を下敷きにノードとエッジを描く C++ ツール', href: 'https://github.com/CoffeeKumazaki/graphDataEditor', art: 'graph' },
 ];
 
 // リリースの種別は「その時期の長さと、ひとつにまとまっているか」で選ぶ。

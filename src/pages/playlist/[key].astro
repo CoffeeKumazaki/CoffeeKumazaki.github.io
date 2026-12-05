@@ -55,22 +55,20 @@ const entries: Entry[] = [
 		.filter((a) => has(a.topics))
 		.map((a) => ({ title: a.name, kind: 'Learning App', note: a.description, href: a.href, icon: a.icon, art: a.art })),
 	...algorithms.filter((a) => has(a.topics)).map((a) => ({
-		title: a.name,
+		title: a.title,
 		kind: `Algorithm · ${a.lang} · ★ ${a.stars}`,
 		note: a.description,
 		href: a.href,
 		icon: 'sigma',
 		art: a.art,
-		mono: true,
 	})),
 	...prototypes.filter((p) => has(p.topics)).map((p) => ({
-		title: p.name,
+		title: p.title,
 		kind: 'Prototype',
 		note: p.description,
 		href: p.href,
 		icon: 'flask-conical',
 		art: p.art,
-		mono: true,
 	})),
 	...discography.filter((r) => has(r.topics)).map(fromRelease),
 	...appearsOn.filter((r) => has(r.topics)).map(fromRelease),
@@ -213,6 +211,7 @@ const coverVariant = ['', 'v2', 'v3', 'v4'];
 	.row-title {
 		font-size: 17px;
 		font-weight: 700;
+		word-break: auto-phrase;
 		overflow-wrap: anywhere;
 	}
 	.row-kind {

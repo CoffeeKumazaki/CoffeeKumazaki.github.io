@@ -76,6 +76,9 @@ const coverVariant = ['', 'v2', 'v3', 'v4'];
 		font-weight: 700;
 		line-height: 1.3;
 		text-overflow: ellipsis;
+		/* 語の途中で折り返さない（収まらない語だけは途中で折る） */
+		word-break: auto-phrase;
+		overflow-wrap: anywhere;
 	}
 	.album-title.mono {
 		font-family: var(--font-mono);
