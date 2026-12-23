@@ -4,7 +4,7 @@
 export const site = {
 	title: 'Kohei Kumazaki',
 	url: 'https://coffeekumazaki.github.io',
-	description: '熊崎 亘平 — 科学と、それを学ぶアプリ。いろいろなアルゴリズムとプロトタイプ。',
+	description: '熊崎 亘平 — 科学と、それを学ぶアプリ。いろいろなアルゴリズムとツール。',
 };
 
 export const profile = {
@@ -68,7 +68,7 @@ export const socials = [
 ];
 
 // 作品カードのジャケット絵（components/WorkCover.astro で描く）。無いものはアイコンを出す。
-export type CoverArt = 'solitaire' | 'kalman' | 'clothoid' | 'adaptive' | 'astar' | 'atlas' | 'voxel' | 'skin' | 'graph';
+export type CoverArt = 'solitaire' | 'kalman' | 'clothoid' | 'adaptive' | 'astar' | 'atlas' | 'voxel' | 'skin' | 'graph' | 'bridge';
 
 // 「Learning Apps」= 科学を学ぶゲーム。
 export const apps: { name: string; description: string; href?: string; icon: string; art?: CoverArt; topics?: CategoryKey[] }[] = [
@@ -142,14 +142,21 @@ export const algorithms: {
 	},
 ];
 
-// 「Prototypes」= 最近のプロトタイプ（GitHub のリポジトリ）。
+// 「Apps & Tools」= 自作のアプリやツール（GitHub のリポジトリか公開ページ）。
 // title の \u200b（ゼロ幅スペース）は、狭いカードで語の切れ目だけで折り返すための目印。
-export const prototypes: { name: string; title: string; description?: string; href: string; art?: CoverArt; topics?: CategoryKey[] }[] = [
+export const tools: { name: string; title: string; description?: string; href: string; art?: CoverArt; topics?: CategoryKey[] }[] = [
+	{
+		name: 'bridgedesk',
+		title: 'BridgeDesk',
+		description: '1組のキーボードとマウスで Mac・Windows・Linux を操作',
+		href: 'https://coffeekumazaki.github.io/bridgedesk/',
+		art: 'bridge',
+	},
 	{
 		name: 'world_heritage_atlas',
 		title: '世界遺産\u200bアトラス',
-		description: '世界遺産ビューワ（開発中）',
-		href: 'https://github.com/CoffeeKumazaki/world_heritage_atlas',
+		description: '世界遺産を地図・年表・つながりから探索する Web アトラス',
+		href: 'https://world-heritage-atlas.com/',
 		art: 'atlas',
 	},
 	{ name: 'mcworld_creator', title: 'Minecraft 地形\u200bジェネレータ', description: '標高データ・OpenStreetMap・PLATEAU から Minecraft のワールドをつくる', href: 'https://github.com/CoffeeKumazaki/mcworld_creator', art: 'voxel' },

@@ -10,7 +10,7 @@ import {
 	categories,
 	apps,
 	algorithms,
-	prototypes,
+	tools,
 	discography,
 	appearsOn,
 	type CategoryKey,
@@ -62,9 +62,9 @@ const entries: Entry[] = [
 		icon: 'sigma',
 		art: a.art,
 	})),
-	...prototypes.filter((p) => has(p.topics)).map((p) => ({
+	...tools.filter((p) => has(p.topics)).map((p) => ({
 		title: p.title,
-		kind: 'Prototype',
+		kind: 'App',
 		note: p.description,
 		href: p.href,
 		icon: 'flask-conical',
