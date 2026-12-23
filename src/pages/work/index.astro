@@ -3,20 +3,20 @@ import Shell from '../../layouts/Shell.astro';
 import Icon from '../../components/Icon.astro';
 import TrackList from '../../components/TrackList.astro';
 import WorkCover from '../../components/WorkCover.astro';
-import { profile, apps, algorithms, prototypes } from '../../data/profile';
+import { profile, apps, algorithms, tools } from '../../data/profile';
 
-const total = apps.length + algorithms.length + prototypes.length;
+const total = apps.length + algorithms.length + tools.length;
 const coverVariant = ['', 'v2', 'v3', 'v4'];
 const sections = [
 	{ id: 'apps', name: 'Learning Apps' },
 	{ id: 'algorithms', name: 'Algorithms' },
-	{ id: 'prototypes', name: 'Prototypes' },
+	{ id: 'tools', name: 'Apps & Tools' },
 ];
 ---
 
 <Shell
 	title="Work"
-	description="Work — 科学を学ぶゲーム、いろいろなアルゴリズム、プロトタイプ。"
+	description="Work — 科学を学ぶゲーム、いろいろなアルゴリズム、アプリとツール。"
 	active="work"
 	player={{ title: 'Work', subtitle: `${profile.name} · ${total} items`, label: '先頭の作品を開く' }}
 >
@@ -27,7 +27,7 @@ const sections = [
 		<div class="head-text">
 			<p class="kind">Collection</p>
 			<h1 class="title">Work</h1>
-			<p class="desc">科学を学ぶゲーム、いろいろなアルゴリズム、プロトタイプ。</p>
+			<p class="desc">科学を学ぶゲーム、いろいろなアルゴリズム、アプリとツール。</p>
 			<p class="meta">{profile.name} · {total} items</p>
 		</div>
 	</header>
@@ -69,11 +69,11 @@ const sections = [
 		<TrackList items={algorithms.map((a) => ({ ...a, name: a.title }))} />
 	</section>
 
-	<section id="prototypes" class="block last" aria-labelledby="proto-h">
-		<h2 id="proto-h" class="section-title">Prototypes</h2>
+	<section id="tools" class="block last" aria-labelledby="tools-h">
+		<h2 id="tools-h" class="section-title">Apps &amp; Tools</h2>
 		<ul class="cards">
 			{
-				prototypes.map((p, i) => (
+				tools.map((p, i) => (
 					<li>
 						<a class="card" href={p.href} rel="noopener">
 							<span class:list={['cover card-cover', coverVariant[(i + 2) % 4]]}>

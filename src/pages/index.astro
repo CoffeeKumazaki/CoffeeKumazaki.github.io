@@ -5,7 +5,7 @@ import Icon from '../components/Icon.astro';
 import Dial from '../components/Dial.astro';
 import StarField from '../components/StarField.astro';
 import AlbumGrid, { type Album } from '../components/AlbumGrid.astro';
-import { profile, apps, algorithms, prototypes, categories } from '../data/profile';
+import { profile, apps, algorithms, tools, categories } from '../data/profile';
 import { readingMinutes, formatDate } from '../lib/posts';
 
 const posts = (await getCollection('blog', ({ data }) => !data.draft))
@@ -14,7 +14,7 @@ const posts = (await getCollection('blog', ({ data }) => !data.draft))
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const coverVariant = ['', 'v2', 'v3', 'v4'];
 
-// Popular Work：学習アプリ → アルゴリズム上位 → プロトタイプ
+// Popular Work：学習アプリ → アルゴリズム上位 → アプリとツール
 const featured: Album[] = [
 	...apps.map((a) => ({ title: a.name, meta: 'Learning App', note: a.description, icon: a.icon, art: a.art, href: a.href })),
 	...algorithms.slice(0, 3).map((a) => ({
@@ -25,9 +25,9 @@ const featured: Album[] = [
 		art: a.art,
 		href: a.href,
 	})),
-	...prototypes.slice(0, 1).map((p) => ({
+	...tools.slice(0, 2).map((p) => ({
 		title: p.title,
-		meta: 'Prototype',
+		meta: 'App',
 		note: p.description,
 		icon: 'flask-conical',
 		art: p.art,
